@@ -20,22 +20,23 @@ import net.minecraft.util.math.Vec3d;
 public class InventoryHelper {
 
     public static void fillInventoryWithLoot(MinecraftServer server, ServerWorld world, BlockPos pos, String lootTableString) {
-        // Clear inventory
-        ((Inventory) world.getBlockEntity(pos)).clear();
-        // Generate loot
+        if (!(world.getBlockEntity(pos) instanceof Inventory inventory) || lootTableString == null) {
+            return;
+        }
+        inventory.clear();
         LootTable lootTable = server.getReloadableRegistries().getLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.of(lootTableString)));
         LootContextParameterSet.Builder builder = new LootContextParameterSet.Builder(world).add(LootContextParameters.ORIGIN, new Vec3d(pos.getX(), pos.getY(), pos.getZ()));
-        lootTable.supplyInventory((Inventory) world.getBlockEntity(pos), builder.build(LootContextTypes.CHEST), world.getRandom().nextLong());
+        lootTable.supplyInventory(inventory, builder.build(LootContextTypes.CHEST), world.getRandom().nextLong());
     }
 
     public static boolean hasRequiredItemStacks(PlayerInventory playerInventory, List<ItemStack> requiredItemStacks) {
         if (playerInventory.player.isCreative()) {
             return true;
         }
-        for (int i = 0; i < requiredItemStacks.size(); i++) {
-            int requiredCount = requiredItemStacks.get(i).getCount();
+        for (ItemStack requiredItemStack : requiredItemStacks) {
+            int requiredCount = requiredItemStack.getCount();
             for (int u = 0; u < playerInventory.main.size(); u++) {
-                if (ItemStack.areItemsEqual(playerInventory.main.get(u), requiredItemStacks.get(i))) {
+                if (ItemStack.areItemsEqual(playerInventory.main.get(u), requiredItemStack)) {
                     requiredCount -= playerInventory.main.get(u).getCount();
                     if (requiredCount <= 0) {
                         break;
@@ -51,10 +52,10 @@ public class InventoryHelper {
 
     public static void decrementRequiredItemStacks(PlayerInventory playerInventory, List<ItemStack> requiredItemStacks) {
         if (!requiredItemStacks.isEmpty() && !playerInventory.player.isCreative()) {
-            for (int i = 0; i < requiredItemStacks.size(); i++) {
-                int requiredCount = requiredItemStacks.get(i).getCount();
+            for (ItemStack requiredItemStack : requiredItemStacks) {
+                int requiredCount = requiredItemStack.getCount();
                 for (int u = 0; u < playerInventory.main.size(); u++) {
-                    if (ItemStack.areItemsEqual(playerInventory.main.get(u), requiredItemStacks.get(i))) {
+                    if (ItemStack.areItemsEqual(playerInventory.main.get(u), requiredItemStack)) {
                         if (playerInventory.main.get(u).getCount() >= requiredCount) {
                             playerInventory.main.get(u).decrement(requiredCount);
                             break;
