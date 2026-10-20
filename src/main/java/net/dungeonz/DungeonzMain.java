@@ -1,7 +1,7 @@
 package net.dungeonz;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import net.minecraft.util.Identifier;
 import org.apache.logging.log4j.LogManager;
@@ -31,7 +31,7 @@ public class DungeonzMain implements ModInitializer {
     public static final boolean isRpgDifficultyLoaded = FabricLoader.getInstance().isModLoaded("rpgdifficulty");
     public static final boolean isLevelZLoaded = FabricLoader.getInstance().isModLoaded("levelz");
 
-    public static final List<Dungeon> DUNGEONS = new ArrayList<Dungeon>();
+    public static final List<Dungeon> DUNGEONS = new CopyOnWriteArrayList<Dungeon>();
 
     @Override
     public void onInitialize() {
