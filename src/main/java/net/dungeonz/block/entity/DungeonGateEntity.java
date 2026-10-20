@@ -39,7 +39,7 @@ public class DungeonGateEntity extends BlockEntity {
     private Identifier gateBlockId = Identifier.of("minecraft:chiseled_stone_bricks");
     private String unlockItemId = "";
     private String gateParticleId = "minecraft:scrape";
-    private List<Integer> dungeonEdgeList = new ArrayList<Integer>();
+    private final List<Integer> dungeonEdgeList = new ArrayList<Integer>();
 
     public DungeonGateEntity(BlockPos pos, BlockState state) {
         super(BlockInit.DUNGEON_GATE_ENTITY, pos, state);
@@ -70,27 +70,22 @@ public class DungeonGateEntity extends BlockEntity {
         nbt.putString("GateParticleId", this.gateParticleId.toString());
 
         nbt.putInt("DungeonEdgeSize", this.dungeonEdgeList.size());
-        if (this.dungeonEdgeList.size() > 0) {
+        if (!this.dungeonEdgeList.isEmpty()) {
             for (int i = 0; i < this.dungeonEdgeList.size() / 3; i++) {
-                nbt.putInt("DungeonEdgeX" + i, this.dungeonEdgeList.get(i + 3 * i));
-                nbt.putInt("DungeonEdgeY" + i, this.dungeonEdgeList.get(i + 1 + 3 * i));
-                nbt.putInt("DungeonEdgeZ" + i, this.dungeonEdgeList.get(i + 2 + 3 * i));
+                nbt.putInt("DungeonEdgeX" + i, this.dungeonEdgeList.get(3 * i));
+                nbt.putInt("DungeonEdgeY" + i, this.dungeonEdgeList.get(1 + 3 * i));
+                nbt.putInt("DungeonEdgeZ" + i, this.dungeonEdgeList.get(2 + 3 * i));
             }
         }
     }
 
     public static void serverTick(World world, BlockPos pos, BlockState state, DungeonGateEntity blockEntity) {
-        if (world.getTime() % 20 == 0 && blockEntity.unlockItemId == null && blockEntity.getDungeonEdgeList().size() >= 6 && world.getRegistryKey() == DimensionInit.DUNGEON_WORLD
-                && !ConfigInit.CONFIG.devMode) {
-            if (!world.getBlockState(pos.down()).isOf(BlockInit.DUNGEON_GATE)) {
-                if (world.getBlockState(pos.north()).isOf(BlockInit.DUNGEON_GATE) && !world.getBlockState(pos.south()).isOf(BlockInit.DUNGEON_GATE)) {
-                    if (!blockEntity.areHostileEntitiesAlive()) {
-                        blockEntity.unlockGate(pos);
-                    }
-                } else if (world.getBlockState(pos.east()).isOf(BlockInit.DUNGEON_GATE) && !world.getBlockState(pos.west()).isOf(BlockInit.DUNGEON_GATE)) {
-                    if (blockEntity.areHostileEntitiesAlive()) {
-                        blockEntity.unlockGate(pos);
-                    }
+        if (world.getTime() % 20 == 0 && state.get(DungeonGateBlock.ENABLED) && blockEntity.getUnlockItem() == null && blockEntity.getDungeonEdgeList().size() >= 6
+                && world.getRegistryKey() == DimensionInit.DUNGEON_WORLD && !ConfigInit.CONFIG.devMode) {
+            if (!world.getBlockState(pos.down()).isOf(BlockInit.DUNGEON_GATE) && !world.getBlockState(pos.south()).isOf(BlockInit.DUNGEON_GATE)
+                    && !world.getBlockState(pos.west()).isOf(BlockInit.DUNGEON_GATE)) {
+                if (!blockEntity.areHostileEntitiesAlive()) {
+                    blockEntity.unlockGate(pos);
                 }
             }
         }
@@ -102,21 +97,16 @@ public class DungeonGateEntity extends BlockEntity {
         }
         List<HostileEntity> hostileEntities = world.getEntitiesByClass(HostileEntity.class, new Box(this.getDungeonEdgeList().get(0), this.getDungeonEdgeList().get(1),
                 this.getDungeonEdgeList().get(2), this.getDungeonEdgeList().get(3), this.getDungeonEdgeList().get(4), this.getDungeonEdgeList().get(5)), EntityPredicates.EXCEPT_SPECTATOR);
-        if (hostileEntities.isEmpty()) {
-            return false;
-        }
-        return true;
+        return !hostileEntities.isEmpty();
     }
 
     public void unlockGate(BlockPos pos) {
         world.playSound(null, pos, SoundInit.DUNGEON_GATE_UNLOCK_EVENT, SoundCategory.BLOCKS, 1.0f, 0.9f + world.getRandom().nextFloat() * 0.2f);
 
         List<BlockPos> dungeonGatesPosList = DungeonGateEntity.getConnectedDungeonGatePosList(world, pos);
-        for (int i = 0; i < dungeonGatesPosList.size(); i++) {
-            if (world.getBlockEntity(dungeonGatesPosList.get(i)) != null && world.getBlockEntity(dungeonGatesPosList.get(i)) instanceof DungeonGateEntity) {
-                DungeonGateEntity otherDungeonGateEntity = (DungeonGateEntity) world.getBlockEntity(dungeonGatesPosList.get(i));
-
-                world.setBlockState(dungeonGatesPosList.get(i), otherDungeonGateEntity.getCachedState().cycle(DungeonGateBlock.ENABLED));
+        for (BlockPos blockPos : dungeonGatesPosList) {
+            if (world.getBlockEntity(blockPos) != null && world.getBlockEntity(blockPos) instanceof DungeonGateEntity otherDungeonGateEntity) {
+                world.setBlockState(blockPos, otherDungeonGateEntity.getCachedState().with(DungeonGateBlock.ENABLED, false));
                 otherDungeonGateEntity.markDirty();
             }
         }
@@ -184,7 +174,7 @@ public class DungeonGateEntity extends BlockEntity {
 
     @Nullable
     public ParticleEffect getParticleEffect() {
-        if (this.gateParticleId.equals("")) {
+        if (this.gateParticleId.isEmpty()) {
             return null;
         }
         try {
