@@ -151,16 +151,19 @@ public abstract class DungeonSpawnerLogic {
                 }
             }
             if (!world.spawnNewEntityAndPassengers(entity2)) {
-                this.totalSpawnCount++;
                 this.updateSpawns(world, pos);
                 return;
             }
+            this.totalSpawnCount++;
             world.syncWorldEvent(WorldEvents.SPAWNER_SPAWNS_MOB, pos, 0);
             world.emitGameEvent(entity2, GameEvent.ENTITY_PLACE, blockPos);
             if (entity2 instanceof MobEntity) {
                 ((MobEntity) entity2).playSpawnEffects();
             }
             bl = true;
+            if (this.maxSpawnCount != 0 && this.maxSpawnCount <= this.totalSpawnCount) {
+                break;
+            }
         }
         if (bl) {
             this.updateSpawns(world, pos);
@@ -190,7 +193,7 @@ public abstract class DungeonSpawnerLogic {
         } else {
             NbtList nbtList = nbt.getList("SpawnPotentials", NbtElement.COMPOUND_TYPE);
             this.spawnPotentials = MobSpawnerEntry.DATA_POOL_CODEC.parse(NbtOps.INSTANCE, nbtList).resultOrPartial(error -> LOGGER.warn("Invalid SpawnPotentials list: {}", error))
-                    .orElseGet(DataPool::<MobSpawnerEntry>empty);
+                    .orElseGet(() -> DataPool.<MobSpawnerEntry>empty());
             if (bl2) {
                 MobSpawnerEntry mobSpawnerEntry2 = MobSpawnerEntry.CODEC.parse(NbtOps.INSTANCE, nbt.getCompound("SpawnData")).resultOrPartial(error -> LOGGER.warn("Invalid SpawnData: {}", error))
                         .orElseGet(MobSpawnerEntry::new);
