@@ -3,9 +3,9 @@ package net.dungeonz.network;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.UUID;
 
 import net.dungeonz.block.DungeonPortalBlock;
+import net.dungeonz.block.screen.DungeonPortalScreenHandler;
 import org.jetbrains.annotations.Nullable;
 
 import net.dungeonz.DungeonzMain;
@@ -47,9 +47,9 @@ public class DungeonServerPacket {
         ServerPlayNetworking.registerGlobalReceiver(DungeonDifficultyPacket.PACKET_ID, (payload, context) -> {
             BlockPos dungeonPortalPos = payload.portalBlockPos();
             context.server().execute(() -> {
-                if (context.player().getWorld().getBlockEntity(dungeonPortalPos) != null && context.player().getWorld().getBlockEntity(dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
+                if (getOpenedDungeonPortalEntity(context.player(), dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity && dungeonPortalEntity.getDungeon() != null) {
 
-                    if (dungeonPortalEntity.getDungeonPlayerCount() == 0) {
+                    if (dungeonPortalEntity.getDungeonPlayerCount() == 0 && dungeonPortalEntity.getdungeonTeleportCountdown() <= 0 && dungeonPortalEntity.getWaitingUuids().isEmpty()) {
                         List<String> difficulties = dungeonPortalEntity.getDungeon().getDifficultyList();
                         if (dungeonPortalEntity.getDifficulty().equals("")) {
                             dungeonPortalEntity.setDifficulty(difficulties.get(0));
@@ -68,18 +68,17 @@ public class DungeonServerPacket {
         });
         ServerPlayNetworking.registerGlobalReceiver(DungeonTeleportPacket.PACKET_ID, (payload, context) -> {
             BlockPos dungeonPortalPos = payload.dungeonPortalPos();
-            // Boolean isMinGroupRequired = payload.isMinGroupRequired();
-            UUID uuid = payload.uuid();
             context.server().execute(() -> {
-                DungeonHelper.teleportDungeon(context.player(), dungeonPortalPos, uuid);
+                if (getOpenedDungeonPortalEntity(context.player(), dungeonPortalPos) != null) {
+                    DungeonHelper.teleportDungeon(context.player(), dungeonPortalPos);
+                }
             });
         });
         ServerPlayNetworking.registerGlobalReceiver(DungeonGroupPacket.PACKET_ID, (payload, context) -> {
             BlockPos dungeonPortalPos = payload.portalBlockPos();
             boolean privateGroup = payload.privateGroup();
             context.server().execute(() -> {
-                if (context.player().getWorld().getBlockEntity(dungeonPortalPos) != null
-                        && context.player().getWorld().getBlockEntity(dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
+                if (getOpenedDungeonPortalEntity(context.player(), dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
 
                     if (dungeonPortalEntity.getDungeonPlayerCount() == 0) {
                         dungeonPortalEntity.setPrivateGroup(privateGroup);
@@ -129,9 +128,9 @@ public class DungeonServerPacket {
                 if (context.player().isCreativeLevelTwoOp()) {
                     if (context.player().getWorld().getBlockEntity(gatePos) != null && context.player().getWorld().getBlockEntity(gatePos) instanceof DungeonGateEntity) {
                         List<BlockPos> otherDungeonGatesPosList = DungeonGateEntity.getConnectedDungeonGatePosList(context.player().getWorld(), gatePos);
-                        for (int i = 0; i < otherDungeonGatesPosList.size(); i++) {
-                            if (context.player().getWorld().getBlockEntity(otherDungeonGatesPosList.get(i)) != null
-                                    && context.player().getWorld().getBlockEntity(otherDungeonGatesPosList.get(i)) instanceof DungeonGateEntity otherDungeonGateEntity) {
+                        for (BlockPos blockPos : otherDungeonGatesPosList) {
+                            if (context.player().getWorld().getBlockEntity(blockPos) != null
+                                    && context.player().getWorld().getBlockEntity(blockPos) instanceof DungeonGateEntity otherDungeonGateEntity) {
                                 otherDungeonGateEntity.setBlockId(Identifier.of(blockId));
                                 otherDungeonGateEntity.setParticleEffectId(particleId);
                                 otherDungeonGateEntity.setUnlockItemId(unlockItemId);
@@ -146,13 +145,22 @@ public class DungeonServerPacket {
         ServerPlayNetworking.registerGlobalReceiver(DungeonCompassPacket.PACKET_ID, (payload, context) -> {
             String dungeonType = payload.dungeonType();
             context.server().execute(() -> {
-                if (context.player().getMainHandStack().isOf(ItemInit.DUNGEON_COMPASS)
+                if (Dungeon.getDungeon(dungeonType) != null && context.player().getMainHandStack().isOf(ItemInit.DUNGEON_COMPASS)
                         && InventoryHelper.hasRequiredItemStacks(context.player().getInventory(), ItemInit.REQUIRED_DUNGEON_COMPASS_CALIBRATION_ITEMS)) {
                     InventoryHelper.decrementRequiredItemStacks(context.player().getInventory(), ItemInit.REQUIRED_DUNGEON_COMPASS_CALIBRATION_ITEMS);
                     DungeonCompassItem.setCompassDungeonStructure((ServerWorld) context.player().getWorld(), context.player().getBlockPos(), context.player().getMainHandStack(), dungeonType);
                 }
             });
         });
+    }
+
+    @Nullable
+    private static DungeonPortalEntity getOpenedDungeonPortalEntity(ServerPlayerEntity player, BlockPos dungeonPortalPos) {
+        if (player.currentScreenHandler instanceof DungeonPortalScreenHandler dungeonPortalScreenHandler && dungeonPortalScreenHandler.getPos().equals(dungeonPortalPos)
+                && player.getWorld().getBlockEntity(dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
+            return dungeonPortalEntity;
+        }
+        return null;
     }
 
     public static void writeS2CDungeonInfoPacket(ServerPlayerEntity serverPlayerEntity, List<Integer> breakableBlockIdList, List<Integer> placeableBlockIdList, boolean allowElytra) {
