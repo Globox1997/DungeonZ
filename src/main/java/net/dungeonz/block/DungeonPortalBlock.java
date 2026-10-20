@@ -56,8 +56,12 @@ public class DungeonPortalBlock extends BlockWithEntity implements FluidFillable
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         if (player.getWorld().getBlockEntity(pos) != null && player.getWorld().getBlockEntity(pos) instanceof DungeonPortalEntity dungeonPortalEntity) {
             if (isOtherDungeonPortalBlockNearby(world, pos)) {
-                dungeonPortalEntity = getMainDungeonPortalEntity(world, pos);
-                pos = getMainDungeonPortalBlockPos(world, pos);
+                BlockPos mainPos = getMainDungeonPortalBlockPos(world, pos);
+                if (mainPos == null || !(world.getBlockEntity(mainPos) instanceof DungeonPortalEntity mainDungeonPortalEntity)) {
+                    return super.onUse(state, world, pos, player, hit);
+                }
+                dungeonPortalEntity = mainDungeonPortalEntity;
+                pos = mainPos;
             }
             if (player.isCreativeLevelTwoOp() && (dungeonPortalEntity.getDungeon() == null || player.isSneaking())) {
                 if (!world.isClient()) {
@@ -84,7 +88,9 @@ public class DungeonPortalBlock extends BlockWithEntity implements FluidFillable
                 if (isOtherDungeonPortalBlockNearby(world, pos)) {
                     pos = getMainDungeonPortalBlockPos(world, pos);
                 }
-                DungeonHelper.teleportDungeon((ServerPlayerEntity) entity, pos, entity.getUuid());
+                if (pos != null) {
+                    DungeonHelper.teleportDungeon((ServerPlayerEntity) entity, pos);
+                }
                 entity.resetPortalCooldown();
             }
         }
