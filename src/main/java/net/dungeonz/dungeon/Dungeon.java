@@ -257,11 +257,29 @@ public class Dungeon {
         }
     }
 
+    public static void setDungeons(List<Dungeon> dungeons) {
+        for (Dungeon dungeon : dungeons) {
+            int index = -1;
+            for (int i = 0; i < DungeonzMain.DUNGEONS.size(); i++) {
+                if (DungeonzMain.DUNGEONS.get(i).getDungeonTypeId().equals(dungeon.getDungeonTypeId())) {
+                    index = i;
+                    break;
+                }
+            }
+            if (index != -1) {
+                DungeonzMain.DUNGEONS.set(index, dungeon);
+            } else {
+                DungeonzMain.DUNGEONS.add(dungeon);
+            }
+        }
+        DungeonzMain.DUNGEONS.removeIf(d -> !dungeons.contains(d));
+    }
+
     @Nullable
     public static Dungeon getDungeon(String dungeonTypeId) {
-        for (int i = 0; i < DungeonzMain.DUNGEONS.size(); i++) {
-            if (DungeonzMain.DUNGEONS.get(i).getDungeonTypeId().equals(dungeonTypeId)) {
-                return DungeonzMain.DUNGEONS.get(i);
+        for (Dungeon dungeon : DungeonzMain.DUNGEONS) {
+            if (dungeon.getDungeonTypeId().equals(dungeonTypeId)) {
+                return dungeon;
             }
         }
         return null;
