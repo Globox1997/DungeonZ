@@ -39,7 +39,9 @@ import java.util.Map.Entry;
 
 public class DungeonPortalEntity extends EndPortalBlockEntity implements ExtendedScreenHandlerFactory<DungeonPortalPacket> {
 
-    private Text title = Text.translatable("container.dungeon_portal");
+    private static final int MAX_WAITING_DISTANCE = 32;
+
+    private final Text title = Text.translatable("container.dungeon_portal");
     private String dungeonType = "";
     private String difficulty = "";
     private boolean dungeonStructureGenerated = false;
@@ -47,7 +49,7 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
     private List<UUID> deadDungeonPlayerUuids = new ArrayList<UUID>();
     private int maxGroupSize = 0;
     private int minGroupSize = 0;
-    private List<UUID> waitingUuids = new ArrayList<UUID>();
+    private final List<UUID> waitingUuids = new ArrayList<UUID>();
     private int cooldownTime = 0;
     private int autoKickTime = 0;
     private boolean privateGroup = false;
@@ -126,7 +128,7 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
 
         if (nbt.getInt("SpawnerMapSize") > 0) {
             this.spawnerPosEntityIdMap.clear();
-            for (int i = 0; i < nbt.getInt("SpawnerListSize"); i++) {
+            for (int i = 0; i < nbt.getInt("SpawnerMapSize"); i++) {
                 int[] spawnerPos = nbt.getIntArray("SpawnerPos" + i);
                 this.spawnerPosEntityIdMap.put(new BlockPos(spawnerPos[0], spawnerPos[1], spawnerPos[2]), spawnerPos[3]);
             }
@@ -295,9 +297,9 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
             } else if (blockEntity.autoKickTime < (int) world.getTime()) {
                 if (blockEntity.getDungeon() != null) {
                     blockEntity.setCooldownTime(blockEntity.getDungeon().getCooldown() + (int) blockEntity.getWorld().getTime());
-                    for (int i = 0; i < blockEntity.getDungeonPlayerUuids().size(); i++) {
-                        ServerPlayerEntity player = (ServerPlayerEntity) world.getPlayerByUuid(blockEntity.getDungeonPlayerUuids().get(i));
-                        if (DungeonHelper.getCurrentDungeon(player) != null) {
+                    for (UUID playerUuid : new ArrayList<>(blockEntity.getDungeonPlayerUuids())) {
+                        ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(playerUuid);
+                        if (player != null && DungeonHelper.getCurrentDungeon(player) != null && DungeonHelper.getDungeonPortalEntity(player) == blockEntity) {
                             DungeonHelper.teleportOutOfDungeon(player);
                             player.sendMessage(Text.translatable("text.dungeonz.dungeon_autokick"));
                         }
@@ -309,6 +311,9 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
             }
         } else if (blockEntity.autoKickTime != 0) {
             blockEntity.autoKickTime = 0;
+        }
+        if (world.getTime() % 20 == 0 && !blockEntity.getWaitingUuids().isEmpty()) {
+            blockEntity.updateWaitingUuids((ServerWorld) world);
         }
         if (blockEntity.dungeonTeleportCountdown >= 1) {
             if (blockEntity.dungeonTeleportCountdown % 20 == 0) {
@@ -322,7 +327,13 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
             }
             blockEntity.dungeonTeleportCountdown--;
 
-            if (blockEntity.dungeonTeleportCountdown == (ConfigInit.CONFIG.defaultDungeonTeleportCountdown / 2)) {
+            if (blockEntity.getDungeon() == null) {
+                blockEntity.dungeonTeleportCountdown = 0;
+                blockEntity.getWaitingUuids().clear();
+                return;
+            }
+
+            if (blockEntity.dungeonTeleportCountdown == (Math.max(1, ConfigInit.CONFIG.defaultDungeonTeleportCountdown) / 2)) {
 //                CompletableFuture.runAsync(() -> DungeonPlacementHandler.refreshDungeon(((ServerWorld) blockEntity.getWorld()).getServer(), blockEntity.getWorld().getServer().getWorld(DimensionInit.DUNGEON_WORLD), blockEntity,
 //                        blockEntity.getDungeon(), blockEntity.getDifficulty(), blockEntity.getDisableEffects()));
                 DungeonPlacementHandler.refreshDungeon(((ServerWorld) blockEntity.getWorld()).getServer(), blockEntity.getWorld().getServer().getWorld(DimensionInit.DUNGEON_WORLD), blockEntity,
@@ -333,7 +344,7 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
                 for (int i = 0; i < blockEntity.getWaitingUuids().size(); i++) {
                     if (((ServerWorld) blockEntity.getWorld()).getEntity(blockEntity.getWaitingUuids().get(i)) != null
                             && ((ServerWorld) blockEntity.getWorld()).getEntity(blockEntity.getWaitingUuids().get(i)) instanceof ServerPlayerEntity serverPlayerEntity) {
-                        DungeonHelper.teleportPlayer(serverPlayerEntity, blockEntity.getWorld().getServer().getWorld(DimensionInit.DUNGEON_WORLD), blockEntity, blockEntity.getPos());
+                        DungeonHelper.payAndTeleportPlayer(serverPlayerEntity, blockEntity.getWorld().getServer().getWorld(DimensionInit.DUNGEON_WORLD), blockEntity, blockEntity.getPos());
                     }
                 }
                 blockEntity.getWaitingUuids().clear();
@@ -405,10 +416,17 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
             world.setBlockState(this.getExitPosList().get(i), BlockInit.DUNGEON_PORTAL.getDefaultState(), 3);
         }
 
-        world.setBlockState(this.getBossLootBlockPos(), Blocks.CHEST.getDefaultState(), 3);
-        InventoryHelper.fillInventoryWithLoot(world.getServer(), world, this.getBossLootBlockPos(), this.getDungeon().getDifficultyBossLootTableMap().get(this.getDifficulty()));
+        Dungeon dungeon = this.getDungeon();
+        if (dungeon == null) {
+            markDirty();
+            return;
+        }
+        if (dungeon.getBossLootBlockId() != -1) {
+            world.setBlockState(this.getBossLootBlockPos(), Blocks.CHEST.getDefaultState(), 3);
+            InventoryHelper.fillInventoryWithLoot(world.getServer(), world, this.getBossLootBlockPos(), dungeon.getDifficultyBossLootTableMap().get(this.getDifficulty()));
+        }
 
-        this.setCooldownTime(this.getDungeon().getCooldown() + (int) this.getWorld().getTime());
+        this.setCooldownTime(dungeon.getCooldown() + (int) this.getWorld().getTime());
         markDirty();
     }
 
@@ -509,6 +527,22 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
 
     public List<UUID> getWaitingUuids() {
         return this.waitingUuids;
+    }
+
+    private void updateWaitingUuids(ServerWorld world) {
+        Iterator<UUID> iterator = this.waitingUuids.iterator();
+        while (iterator.hasNext()) {
+            ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(iterator.next());
+            if (player == null) {
+                iterator.remove();
+            } else if (player.getWorld() != world || player.isDead() || !player.getBlockPos().isWithinDistance(this.getPos(), MAX_WAITING_DISTANCE)) {
+                iterator.remove();
+                player.sendMessage(Text.translatable("text.dungeonz.dungeon_queue_left"), false);
+            }
+        }
+        if (this.waitingUuids.isEmpty()) {
+            this.dungeonTeleportCountdown = 0;
+        }
     }
 
     public void addWaitingUuid(UUID uuid) {
@@ -619,17 +653,20 @@ public class DungeonPortalEntity extends EndPortalBlockEntity implements Extende
         return this.replacePosBlockIdMap;
     }
 
-    public void startDungeonTeleportCountdown(ServerWorld dungeonWorld) {
-        this.dungeonTeleportCountdown = ConfigInit.CONFIG.defaultDungeonTeleportCountdown;
-
-        boolean isDungeonStructureGenerated = this.isDungeonStructureGenerated();
-        if (!isDungeonStructureGenerated) {
+    public boolean startDungeonTeleportCountdown(ServerWorld dungeonWorld) {
+        if (!this.isDungeonStructureGenerated()) {
+            if (!DungeonPlacementHandler.generateDungeonStructure(dungeonWorld, new BlockPos(0, 0, 0).add(this.getPos().getX() * 16, 100, this.getPos().getZ() * 16), this)) {
+                this.dungeonTeleportCountdown = 0;
+                this.getWaitingUuids().clear();
+                return false;
+            }
             this.setDungeonStructureGenerated();
-            DungeonPlacementHandler.generateDungeonStructure(dungeonWorld, new BlockPos(0, 0, 0).add(this.getPos().getX() * 16, 100, this.getPos().getZ() * 16), this);
         } else {
             DungeonPlacementHandler.prepareDungeon(dungeonWorld, this);
         }
+        this.dungeonTeleportCountdown = Math.max(1, ConfigInit.CONFIG.defaultDungeonTeleportCountdown);
         this.markDirty();
+        return true;
     }
 
     public int getdungeonTeleportCountdown() {
