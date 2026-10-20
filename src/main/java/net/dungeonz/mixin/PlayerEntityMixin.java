@@ -1,5 +1,6 @@
 package net.dungeonz.mixin;
 
+import net.dungeonz.dungeon.Dungeon;
 import net.dungeonz.init.DimensionInit;
 import net.dungeonz.util.DungeonHelper;
 import net.minecraft.entity.Entity;
@@ -33,18 +34,21 @@ public abstract class PlayerEntityMixin extends LivingEntity {
 
     @Inject(method = "dropInventory", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/GameRules;getBoolean(Lnet/minecraft/world/GameRules$Key;)Z"), cancellable = true)
     protected void dropInventoryMixin(CallbackInfo info) {
-        if (!this.getWorld().isClient() && !this.isCreative() && this.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD
-                && DungeonHelper.getCurrentDungeon((ServerPlayerEntity) (Object) this).isKeepInventory()) {
-            info.cancel();
+        if (!this.getWorld().isClient() && !this.isCreative() && this.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD) {
+            Dungeon dungeon = DungeonHelper.getCurrentDungeon((ServerPlayerEntity) (Object) this);
+            if (dungeon != null && dungeon.isKeepInventory()) {
+                info.cancel();
+            }
         }
     }
 
     @Inject(method = "isBlockBreakingRestricted", at = @At(value = "HEAD"), cancellable = true)
     private void isBlockBreakingRestrictedMixin(World world, BlockPos pos, GameMode gameMode, CallbackInfoReturnable<Boolean> info) {
-        if (!world.isClient() && !this.isCreative() && this.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD
-                && !DungeonHelper.getCurrentDungeon((ServerPlayerEntity) (Object) this).getBreakableBlockIdList().contains(Registries.BLOCK.getRawId(world.getBlockState(pos).getBlock()))) {
-            info.setReturnValue(true);
-
+        if (!world.isClient() && !this.isCreative() && this.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD) {
+            Dungeon dungeon = DungeonHelper.getCurrentDungeon((ServerPlayerEntity) (Object) this);
+            if (dungeon == null || !dungeon.getBreakableBlockIdList().contains(Registries.BLOCK.getRawId(world.getBlockState(pos).getBlock()))) {
+                info.setReturnValue(true);
+            }
         }
     }
 
