@@ -17,6 +17,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.GlobalPos;
 import net.minecraft.world.World;
@@ -36,7 +37,7 @@ public class DungeonCompassItem extends Item {
         if (world.isClient()) {
             return;
         }
-        if (hasDungeon(stack) && world.getTime() % 100 == 0 && !hasDungeonStructure(stack)) {
+        if (hasDungeon(stack) && world.getTime() % 1200 == 0 && !hasDungeonStructure(stack)) {
             setCompassDungeonStructure((ServerWorld) world, entity.getBlockPos(), stack, stack.get(ItemInit.DUNGEON_COMPASS_DATA).dungeonType());
         }
     }
@@ -84,15 +85,15 @@ public class DungeonCompassItem extends Item {
     public static void setCompassDungeonStructure(ServerWorld world, BlockPos playerPos, ItemStack itemStack, String dungeonType) {
         if (itemStack.isOf(ItemInit.DUNGEON_COMPASS)) {
             BlockPos structurePos = getDungeonStructurePos(world, dungeonType, playerPos);
-            if (structurePos == null) {
-                structurePos = BlockPos.ofFloored(0, 0, 0);
-            }
-            itemStack.set(ItemInit.DUNGEON_COMPASS_DATA, new DungeonCompassComponent(dungeonType, structurePos != null, Optional.of(structurePos)));
+            itemStack.set(ItemInit.DUNGEON_COMPASS_DATA, new DungeonCompassComponent(dungeonType, structurePos != null, Optional.ofNullable(structurePos)));
         }
     }
 
     @Nullable
     private static BlockPos getDungeonStructurePos(ServerWorld world, String dungeonType, BlockPos playerPos) {
+        if (!Identifier.isPathValid(dungeonType)) {
+            return null;
+        }
         return world.locateStructure(TagKey.of(RegistryKeys.STRUCTURE, DungeonzMain.identifierOf(dungeonType)), playerPos, 100, false);
     }
 
