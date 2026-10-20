@@ -91,11 +91,28 @@ public class DungeonPlacementHandler {
                 TeleportTarget.NO_OP);
     }
 
-    public static void generateDungeonStructure(ServerWorld world, BlockPos pos, DungeonPortalEntity portalEntity) {
+    public static boolean generateDungeonStructure(ServerWorld world, BlockPos pos, DungeonPortalEntity portalEntity) {
+        Dungeon dungeon = portalEntity.getDungeon();
+        if (dungeon == null) {
+            return false;
+        }
         Registry<StructurePool> registry = world.getRegistryManager().get(RegistryKeys.TEMPLATE_POOL);
 
-        RegistryEntry<StructurePool> registryEntry = registry.entryOf(RegistryKey.of(RegistryKeys.TEMPLATE_POOL, portalEntity.getDungeon().getStructurePoolId()));
-        generate(world, portalEntity, portalEntity.getDungeon(), registryEntry, DungeonzMain.identifierOf("spawn"), 64, pos, false);
+        Optional<RegistryEntry.Reference<StructurePool>> registryEntry = registry.getEntry(RegistryKey.of(RegistryKeys.TEMPLATE_POOL, dungeon.getStructurePoolId()));
+        if (registryEntry.isEmpty()) {
+            DungeonzMain.LOGGER.error("Dungeon {} has an unknown structure pool {}", dungeon.getDungeonTypeId(), dungeon.getStructurePoolId());
+            return false;
+        }
+        try {
+            if (generate(world, portalEntity, dungeon, registryEntry.get(), DungeonzMain.identifierOf("spawn"), 64, pos, false)) {
+                return true;
+            }
+        } catch (Exception exception) {
+            DungeonzMain.LOGGER.error("Failed to generate dungeon {}", dungeon.getDungeonTypeId(), exception);
+            return false;
+        }
+        DungeonzMain.LOGGER.error("Failed to generate dungeon {} from structure pool {}", dungeon.getDungeonTypeId(), dungeon.getStructurePoolId());
+        return false;
     }
 
     private static boolean generate(ServerWorld world, DungeonPortalEntity portalEntity, Dungeon dungeon, RegistryEntry<StructurePool> structurePool, Identifier id, int size, BlockPos pos,
@@ -196,11 +213,13 @@ public class DungeonPlacementHandler {
             int x2 = portalEntity.getDungeonEdgeList().get(3 + 6 * i);
             int z2 = portalEntity.getDungeonEdgeList().get(5 + 6 * i);
 
-            int xCount = Math.abs(x1 - x2) / 16 + ((x1 - x2) % 16 == 0 ? 0 : 1);
-            int zCount = Math.abs(z1 - z2) / 16 + ((z1 - z2) % 16 == 0 ? 0 : 1);
-            for (int u = 0; u < xCount; u++) {
-                for (int o = 0; o < zCount; o++) {
-                    ChunkPos chunkPos = new ChunkPos(ChunkSectionPos.getSectionCoord(x1 + 16 * u), ChunkSectionPos.getSectionCoord(z1 + 16 * o));
+            int minChunkX = ChunkSectionPos.getSectionCoord(Math.min(x1, x2));
+            int maxChunkX = ChunkSectionPos.getSectionCoord(Math.max(x1, x2));
+            int minChunkZ = ChunkSectionPos.getSectionCoord(Math.min(z1, z2));
+            int maxChunkZ = ChunkSectionPos.getSectionCoord(Math.max(z1, z2));
+            for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+                for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                    ChunkPos chunkPos = new ChunkPos(chunkX, chunkZ);
                     if (!chunkPosList.contains(chunkPos)) {
                         chunkPosList.add(chunkPos);
                     }
@@ -248,23 +267,27 @@ public class DungeonPlacementHandler {
         portalEntity.setDifficulty(difficulty);
 
         for (Entry<Integer, ArrayList<BlockPos>> entry : portalEntity.getBlockMap().entrySet()) {
+            int replacementBlockId = dungeon.getBlockIdBlockReplacementMap().getOrDefault(entry.getKey(), -1);
+            List<EntityType<?>> entityTypes = dungeon.getBlockIdEntityMap().getOrDefault(entry.getKey(), List.of());
+            HashMap<String, Float> spawnChanceMap = dungeon.getBlockIdEntitySpawnChanceMap().get(entry.getKey());
+            float spawnChance = spawnChanceMap != null ? spawnChanceMap.getOrDefault(difficulty, 0.0f) : 0.0f;
             for (int i = 0; i < entry.getValue().size(); i++) {
-                if (dungeon.getBlockIdBlockReplacementMap().get(entry.getKey()) != -1) {
-                    if (dungeon.getBlockIdBlockReplacementMap().get(entry.getKey()) == 0) {
+                if (replacementBlockId != -1) {
+                    if (replacementBlockId == 0) {
                         world.removeBlock(entry.getValue().get(i), false);
                     } else {
-                        world.setBlockState(entry.getValue().get(i), Registries.BLOCK.get(dungeon.getBlockIdBlockReplacementMap().get(entry.getKey())).getDefaultState(), 3);
+                        world.setBlockState(entry.getValue().get(i), Registries.BLOCK.get(replacementBlockId).getDefaultState(), 3);
                     }
                 }
-                // dungeon.getBlockIdEntitySpawnChanceMap().containsKey(blockId) &&
-                if (world.getRandom().nextFloat() <= dungeon.getBlockIdEntitySpawnChanceMap().get(entry.getKey()).get(difficulty)) {
-                    MobEntity mobEntity = createMob(world, dungeon.getBlockIdEntityMap().get(entry.getKey()).get(world.getRandom().nextInt(dungeon.getBlockIdEntityMap().get(entry.getKey()).size())),
-                            null);
+                if (!entityTypes.isEmpty() && world.getRandom().nextFloat() < spawnChance) {
+                    MobEntity mobEntity = createMob(world, entityTypes.get(world.getRandom().nextInt(entityTypes.size())), null);
+                    if (mobEntity == null) {
+                        continue;
+                    }
                     // hopefully initialize doesn't lead to problems
                     mobEntity.initialize(world, world.getLocalDifficulty(entry.getValue().get(i)), SpawnReason.STRUCTURE, null);
                     mobEntity.setPersistent();
                     strengthenMob(mobEntity, dungeon, difficulty, false);
-                    dungeon.getBlockIdBlockReplacementMap().get(entry.getKey());
                     mobEntity.refreshPositionAndAngles(entry.getValue().get(i), 360f * world.getRandom().nextFloat(), 0.0f);
                     world.spawnEntity(mobEntity);
                 }
@@ -272,25 +295,33 @@ public class DungeonPlacementHandler {
         }
 
         // Refresh boss
-        MobEntity bossEntity = createMob(world, dungeon.getBossEntityType(), dungeon.getBossNbtCompound());
-        bossEntity.initialize(world, world.getLocalDifficulty(portalEntity.getBossBlockPos()), SpawnReason.STRUCTURE, null);
-        bossEntity.setPersistent();
-        ((BossEntityAccess) bossEntity).setBoss(portalEntity.getPos(), portalEntity.getWorld().getRegistryKey().getValue().toString());
-        strengthenMob(bossEntity, dungeon, difficulty, true);
-
-        if (dungeon.getBlockIdBlockReplacementMap().get(dungeon.getBossBlockId()) != -1) {
-            if (dungeon.getBlockIdBlockReplacementMap().get(dungeon.getBossBlockId()) == 0) {
+        int bossReplacementBlockId = dungeon.getBlockIdBlockReplacementMap().getOrDefault(dungeon.getBossBlockId(), -1);
+        if (bossReplacementBlockId != -1) {
+            if (bossReplacementBlockId == 0) {
                 world.removeBlock(portalEntity.getBossBlockPos(), false);
             } else {
-                world.setBlockState(portalEntity.getBossBlockPos(), Registries.BLOCK.get(dungeon.getBlockIdBlockReplacementMap().get(dungeon.getBossBlockId())).getDefaultState(), 3);
+                world.setBlockState(portalEntity.getBossBlockPos(), Registries.BLOCK.get(bossReplacementBlockId).getDefaultState(), 3);
             }
         }
-        bossEntity.refreshPositionAndAngles(portalEntity.getBossBlockPos(), 360f * world.getRandom().nextFloat(), 0.0f);
-        world.spawnEntity(bossEntity);
+        MobEntity bossEntity = createMob(world, dungeon.getBossEntityType(), dungeon.getBossNbtCompound());
+        if (bossEntity != null) {
+            bossEntity.initialize(world, world.getLocalDifficulty(portalEntity.getBossBlockPos()), SpawnReason.STRUCTURE, null);
+            bossEntity.setPersistent();
+            ((BossEntityAccess) bossEntity).setBoss(portalEntity.getPos(), portalEntity.getWorld().getRegistryKey().getValue().toString());
+            strengthenMob(bossEntity, dungeon, difficulty, true);
+            bossEntity.refreshPositionAndAngles(portalEntity.getBossBlockPos(), 360f * world.getRandom().nextFloat(), 0.0f);
+            world.spawnEntity(bossEntity);
+        } else {
+            DungeonzMain.LOGGER.error("Failed to spawn the boss of dungeon {}", dungeon.getDungeonTypeId());
+        }
 
         // Refresh chests
+        List<String> lootTableIds = dungeon.getDifficultyLootTableIdMap().getOrDefault(difficulty, List.of());
         for (int i = 0; i < portalEntity.getChestPosList().size(); i++) {
-            String lootTableString = dungeon.getDifficultyLootTableIdMap().get(difficulty).get(world.getRandom().nextInt(dungeon.getDifficultyLootTableIdMap().get(difficulty).size()));
+            if (lootTableIds.isEmpty()) {
+                break;
+            }
+            String lootTableString = lootTableIds.get(world.getRandom().nextInt(lootTableIds.size()));
             InventoryHelper.fillInventoryWithLoot(server, world, portalEntity.getChestPosList().get(i), lootTableString);
         }
         // Refresh exit
@@ -302,19 +333,24 @@ public class DungeonPlacementHandler {
                     3);
         } // Refresh gates
         for (int i = 0; i < portalEntity.getGatePosList().size(); i++) {
-            world.setBlockState(portalEntity.getGatePosList().get(i), world.getBlockState(portalEntity.getGatePosList().get(i)).cycle(DungeonGateBlock.ENABLED));
+            BlockState gateState = world.getBlockState(portalEntity.getGatePosList().get(i));
+            if (gateState.isOf(BlockInit.DUNGEON_GATE)) {
+                world.setBlockState(portalEntity.getGatePosList().get(i), gateState.with(DungeonGateBlock.ENABLED, true));
+            }
         }
         // Refresh boss loot
-        world.setBlockState(portalEntity.getBossLootBlockPos(),
-                dungeon.getBlockIdBlockReplacementMap().containsKey(dungeon.getBossLootBlockId()) && dungeon.getBlockIdBlockReplacementMap().get(dungeon.getBossLootBlockId()) != -1
-                        ? Registries.BLOCK.get(dungeon.getBlockIdBlockReplacementMap().get(dungeon.getBossLootBlockId())).getDefaultState()
-                        : Registries.BLOCK.get(dungeon.getBossLootBlockId()).getDefaultState(),
-                3);
+        if (dungeon.getBossLootBlockId() != -1) {
+            int bossLootReplacementBlockId = dungeon.getBlockIdBlockReplacementMap().getOrDefault(dungeon.getBossLootBlockId(), -1);
+            world.setBlockState(portalEntity.getBossLootBlockPos(),
+                    bossLootReplacementBlockId != -1 ? Registries.BLOCK.get(bossLootReplacementBlockId).getDefaultState() : Registries.BLOCK.get(dungeon.getBossLootBlockId()).getDefaultState(), 3);
+        }
         // Refresh spawner
         for (Entry<BlockPos, Integer> entry : portalEntity.getSpawnerPosEntityIdMap().entrySet()) {
             world.setBlockState(entry.getKey(), BlockInit.DUNGEON_SPAWNER.getDefaultState(), 3);
-            ((DungeonSpawnerEntity) world.getBlockEntity(entry.getKey())).getLogic().setDungeonInfo(dungeon, difficulty,
-                    dungeon.getSpawnerEntityIdMap().containsKey(entry.getValue()) ? dungeon.getSpawnerEntityIdMap().get(entry.getValue()) : 0, Registries.ENTITY_TYPE.get(entry.getValue()));
+            if (world.getBlockEntity(entry.getKey()) instanceof DungeonSpawnerEntity dungeonSpawnerEntity) {
+                dungeonSpawnerEntity.getLogic().setDungeonInfo(dungeon, difficulty, dungeon.getSpawnerEntityIdMap().getOrDefault(entry.getValue(), 0), Registries.ENTITY_TYPE.get(entry.getValue()));
+                dungeonSpawnerEntity.markDirty();
+            }
         }
         // Refresh blocks
         for (Entry<BlockPos, Integer> entry : portalEntity.getReplaceBlockIdMap().entrySet()) {
@@ -413,15 +449,15 @@ public class DungeonPlacementHandler {
         float speedFactor = 0.0f;
 
         if (isBossEntity) {
-            healthFactor = dungeon.getDifficultyBossHealthModificatorMap().get(difficulty);
-            damageFactor = dungeon.getDifficultyBossDamageModificatorMap().get(difficulty);
-            protectionFactor = dungeon.getDifficultyBossProtectionModificatorMap().get(difficulty);
-            speedFactor = dungeon.getDifficultyBossSpeedModificatorMap().get(difficulty);
+            healthFactor = dungeon.getDifficultyBossHealthModificatorMap().getOrDefault(difficulty, 1.0f);
+            damageFactor = dungeon.getDifficultyBossDamageModificatorMap().getOrDefault(difficulty, 1.0f);
+            protectionFactor = dungeon.getDifficultyBossProtectionModificatorMap().getOrDefault(difficulty, 1.0f);
+            speedFactor = dungeon.getDifficultyBossSpeedModificatorMap().getOrDefault(difficulty, 1.0f);
         } else {
-            healthFactor = dungeon.getDifficultyMobHealthModificatorMap().get(difficulty);
-            damageFactor = dungeon.getDifficultyMobDamageModificatorMap().get(difficulty);
-            protectionFactor = dungeon.getDifficultyMobProtectionModificatorMap().get(difficulty);
-            speedFactor = dungeon.getDifficultyMobSpeedModificatorMap().get(difficulty);
+            healthFactor = dungeon.getDifficultyMobHealthModificatorMap().getOrDefault(difficulty, 1.0f);
+            damageFactor = dungeon.getDifficultyMobDamageModificatorMap().getOrDefault(difficulty, 1.0f);
+            protectionFactor = dungeon.getDifficultyMobProtectionModificatorMap().getOrDefault(difficulty, 1.0f);
+            speedFactor = dungeon.getDifficultyMobSpeedModificatorMap().getOrDefault(difficulty, 1.0f);
         }
 
         mobHealth *= healthFactor;
