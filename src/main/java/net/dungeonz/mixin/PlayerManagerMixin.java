@@ -42,7 +42,7 @@ public class PlayerManagerMixin {
     @Inject(method = "respawnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/world/ServerWorld;onPlayerRespawned(Lnet/minecraft/server/network/ServerPlayerEntity;)V"), locals = LocalCapture.CAPTURE_FAILSOFT)
     private void respawnPlayerMixin(ServerPlayerEntity oldPlayer, boolean alive, Entity.RemovalReason removalReason, CallbackInfoReturnable<ServerPlayerEntity> info, TeleportTarget teleportTarget,
             ServerWorld serverWorld, ServerPlayerEntity serverPlayerEntity) {
-        if (!alive && oldPlayer.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD && DungeonHelper.getDungeonPortalEntity(oldPlayer) != null) {
+        if (!alive && DungeonHelper.getCurrentDungeon(oldPlayer) != null) {
             DungeonPortalEntity dungeonPortalEntity = DungeonHelper.getDungeonPortalEntity(oldPlayer);
             if (!dungeonPortalEntity.getDungeon().isRespawnAllowed()) {
                 dungeonPortalEntity.getDungeonPlayerUuids().remove(oldPlayer.getUuid());
@@ -57,8 +57,7 @@ public class PlayerManagerMixin {
 
     @ModifyVariable(method = "respawnPlayer", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/server/network/ServerPlayerEntity;getRespawnTarget(ZLnet/minecraft/world/TeleportTarget$PostDimensionTransition;)Lnet/minecraft/world/TeleportTarget;", ordinal = 0), ordinal = 0)
     private TeleportTarget respawnPlayerMixin(TeleportTarget original, ServerPlayerEntity oldPlayer, boolean alive, Entity.RemovalReason removalReason) {
-        if (!alive && oldPlayer.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD && DungeonHelper.getDungeonPortalEntity(oldPlayer) != null
-                && DungeonHelper.getDungeonPortalEntity(oldPlayer).getDungeon().isRespawnAllowed()) {
+        if (!alive && DungeonHelper.getCurrentDungeon(oldPlayer) != null && DungeonHelper.getCurrentDungeon(oldPlayer).isRespawnAllowed()) {
             BlockPos pos = DungeonHelper.getDungeonPortalEntity(oldPlayer).getPos();
             return new TeleportTarget(oldPlayer.getServerWorld(), new Vec3d(pos.getX() * 16, 100, pos.getZ() * 16), Vec3d.ZERO, oldPlayer.getYaw(), 0.0f, alive, TeleportTarget.NO_OP);
         }
