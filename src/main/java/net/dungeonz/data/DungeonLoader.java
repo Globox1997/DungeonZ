@@ -12,6 +12,7 @@ import net.dungeonz.dungeon.Dungeon;
 import net.dungeonz.init.ConfigInit;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.entity.EntityType;
+import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.registry.Registries;
@@ -37,9 +38,9 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
 
     @Override
     public void reload(ResourceManager manager) {
+        List<Dungeon> dungeons = new ArrayList<Dungeon>();
         manager.findResources("dungeon", id -> id.getPath().endsWith(".json")).forEach((id, resourceRef) -> {
-            try {
-                InputStream stream = resourceRef.getInputStream();
+            try (InputStream stream = resourceRef.getInputStream()) {
                 JsonObject data = JsonParser.parseReader(new InputStreamReader(stream)).getAsJsonObject();
 
                 String dungeonTypeId = data.get("dungeon_type").getAsString();
@@ -59,7 +60,6 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
                 Identifier dungeonStructurePoolId = Identifier.of(data.get("dungeon_structure_pool_id").getAsString());
 
                 List<String> difficulties = new ArrayList<String>();
-                // Use LinkedHashMap to preserve insertion order from JSON
                 Gson gson = new Gson();
                 Type type = new TypeToken<LinkedHashMap<String, JsonObject>>(){}.getType();
                 LinkedHashMap<String, JsonObject> difficultyMap = gson.fromJson(data.get("difficulty"), type);
@@ -146,18 +146,17 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
                     } else if (specificBlockObject.has("boss_loot_block") && specificBlockObject.get("boss_loot_block").getAsBoolean()) {
                         bossLootBlockId = rawBlockId;
                     } else {
-                        DungeonzMain.LOGGER.warn("{} has no set spawns nor exit block nor boss loot block nor boss entity", blockIterator);
+                        DungeonzMain.LOGGER.warn("{} has no set spawns nor exit block nor boss loot block nor boss entity", block);
                     }
 
-                    if (!specificBlockObject.get("replace").isJsonNull()) {
+                    blockIdBlockReplacement.put(rawBlockId, -1);
+                    if (specificBlockObject.has("replace") && !specificBlockObject.get("replace").isJsonNull()) {
                         Identifier blockIdentifier = Identifier.of(specificBlockObject.get("replace").getAsString());
-                        if (!blockIdentifier.toString().equals("minecraft:air") && Registries.BLOCK.get(blockIdentifier).toString().equals("Block{minecraft:air}")) {
+                        if (!Registries.BLOCK.containsId(blockIdentifier)) {
                             DungeonzMain.LOGGER.warn("{} is not a valid block identifier", specificBlockObject.get("replace").getAsString());
                             continue;
                         }
                         blockIdBlockReplacement.put(rawBlockId, Registries.BLOCK.getRawId(Registries.BLOCK.get(blockIdentifier)));
-                    } else {
-                        blockIdBlockReplacement.put(rawBlockId, -1);
                     }
                 }
 
@@ -215,11 +214,16 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
 
                     for (String itemString : requiredObject.get(difficulty).getAsJsonObject().keySet()) {
                         Identifier itemIdentifier = Identifier.of(itemString);
-                        if (Registries.ITEM.get(itemIdentifier).toString().equals("air")) {
+                        if (!Registries.ITEM.containsId(itemIdentifier) || Registries.ITEM.get(itemIdentifier) == Items.AIR) {
                             DungeonzMain.LOGGER.warn("{} is not a valid item identifier", itemString);
                             continue;
                         }
-                        requiredItemCountMap.put(Registries.ITEM.getRawId(Registries.ITEM.get(itemIdentifier)), requiredObject.get(difficulty).getAsJsonObject().get(itemString).getAsInt());
+                        int requiredCount = requiredObject.get(difficulty).getAsJsonObject().get(itemString).getAsInt();
+                        if (requiredCount <= 0) {
+                            DungeonzMain.LOGGER.warn("{} has to have a required count above 0", itemString);
+                            continue;
+                        }
+                        requiredItemCountMap.put(Registries.ITEM.getRawId(Registries.ITEM.get(itemIdentifier)), requiredCount);
                     }
                     difficultyRequiredItemCountMap.put(difficulty, requiredItemCountMap);
                 }
@@ -233,7 +237,15 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
                     DungeonzMain.LOGGER.error("{} has no set boss", data);
                     return;
                 }
-                Dungeon.addDungeon(new Dungeon(dungeonTypeId, blockIdEntityMap, blockIdEntitySpawnChance, blockIdBlockReplacement, spawnerEntityIdCountMap, difficultyRequiredItemCountMap, breakableBlockIds,
+                if (difficulties.isEmpty()) {
+                    DungeonzMain.LOGGER.error("{} has no set difficulty", id);
+                    return;
+                }
+                if (dungeons.stream().anyMatch(dungeon -> dungeon.getDungeonTypeId().equals(dungeonTypeId))) {
+                    DungeonzMain.LOGGER.warn("{} uses the already loaded dungeon type {}", id, dungeonTypeId);
+                    return;
+                }
+                dungeons.add(new Dungeon(dungeonTypeId, blockIdEntityMap, blockIdEntitySpawnChance, blockIdBlockReplacement, spawnerEntityIdCountMap, difficultyRequiredItemCountMap, breakableBlockIds,
                         placeableBlockIds, difficulties, difficultyMobHealthModificator, difficultyMobDamageModificator, difficultyMobProtectionModificator, difficultyMobSpeedModificator, difficultyLootTableIds, difficultyBossHealthModificator,
                         difficultyBossDamageModificator, difficultyBossProtectionModificator, difficultyBossSpeedModificator, difficultyBossLootTable, bossEntityType, bossNbtCompound, bossBlockId,
                         bossLootBlockId, exitBlockId, allowRespawn, allowElytra, keepInventory, allowEnderPearl, allowPositiveEffects, maxGroupSize, minGroupSize, requiredLevel, cooldown, dungeonBackgroundId, dungeonStructurePoolId));
@@ -241,6 +253,7 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
                 DungeonzMain.LOGGER.error("Error occurred while loading resource {}. {}", id.toString(), e.toString());
             }
         });
+        Dungeon.setDungeons(dungeons);
     }
 
     @Nullable
