@@ -1,9 +1,12 @@
 ### Added:
-- Added splitted modifiers for health/damage/protection/speed for mobs and boss, existing dungeons addons must be updated.
+-
 ### Fixed:
-- Fixed boss chest loot table files
-- Fixed difficulty list order
+- Spawners never reaching their max spawn count
+- Gates opening on every second dungeon run
+- Edge case auto kick not kicking players
+- Required items getting consumed when the entry got denied
+- Failed dungeon generation teleporting players into the void
 ### Changed:
-- KeepInventory rule displayed on portal screen dungeon info
-- Colored rules texts on portal screen dungeon info
-- Updated fr translation
+- Waiting players count towards the max group size
+- Difficulty can't be changed while players are waiting
+- Portal packets require an opened portal screen
