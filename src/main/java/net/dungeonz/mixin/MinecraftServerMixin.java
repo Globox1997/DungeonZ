@@ -11,10 +11,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.dungeonz.init.DimensionInit;
-import net.minecraft.registry.RegistryKey;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.world.World;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 
 @Mixin(MinecraftServer.class)
 public class MinecraftServerMixin {
@@ -22,12 +22,12 @@ public class MinecraftServerMixin {
     @Shadow
     @Mutable
     @Final
-    private Map<RegistryKey<World>, ServerWorld> worlds;
+    private Map<ResourceKey<Level>, ServerLevel> levels;
 
-    @Inject(method = "updateMobSpawnOptions", at = @At("TAIL"))
+    @Inject(method = "updateMobSpawningFlags", at = @At("TAIL"))
     private void updateMobSpawnOptionsMixin(CallbackInfo info) {
-        if (worlds.get(DimensionInit.DUNGEON_WORLD) != null) {
-            worlds.get(DimensionInit.DUNGEON_WORLD).setMobSpawnOptions(false, false);
+        if (levels.get(DimensionInit.DUNGEON_WORLD) != null) {
+            levels.get(DimensionInit.DUNGEON_WORLD).setSpawnSettings(false, false);
         }
     }
 }

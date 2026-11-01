@@ -1,20 +1,20 @@
 package net.dungeonz.network.packet;
 
 import net.dungeonz.DungeonzMain;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-public record DungeonCompassPacket(String dungeonType) implements CustomPayload {
+public record DungeonCompassPacket(String dungeonType) implements CustomPacketPayload {
 
-    public static final CustomPayload.Id<DungeonCompassPacket> PACKET_ID = new CustomPayload.Id<>(DungeonzMain.identifierOf("dungeon_compass_packet"));
+    public static final CustomPacketPayload.Type<DungeonCompassPacket> PACKET_ID = new CustomPacketPayload.Type<>(DungeonzMain.identifierOf("dungeon_compass_packet"));
 
-    public static final PacketCodec<RegistryByteBuf, DungeonCompassPacket> PACKET_CODEC = PacketCodec.of((value, buf) -> {
-        buf.writeString(value.dungeonType);
-    }, buf -> new DungeonCompassPacket(buf.readString()));
+    public static final StreamCodec<RegistryFriendlyByteBuf, DungeonCompassPacket> PACKET_CODEC = StreamCodec.ofMember((value, buf) -> {
+        buf.writeUtf(value.dungeonType);
+    }, buf -> new DungeonCompassPacket(buf.readUtf()));
 
     @Override
-    public Id<? extends CustomPayload> getId() {
+    public Type<? extends CustomPacketPayload> type() {
         return PACKET_ID;
     }
 

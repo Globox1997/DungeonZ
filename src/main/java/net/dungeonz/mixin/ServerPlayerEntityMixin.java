@@ -9,19 +9,19 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.dungeonz.access.ServerPlayerAccess;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
-@Mixin(ServerPlayerEntity.class)
-public abstract class ServerPlayerEntityMixin extends PlayerEntity implements ServerPlayerAccess {
+@Mixin(ServerPlayer.class)
+public abstract class ServerPlayerEntityMixin extends Player implements ServerPlayerAccess {
 
     @Shadow
     @Mutable
@@ -34,23 +34,23 @@ public abstract class ServerPlayerEntityMixin extends PlayerEntity implements Se
     private BlockPos dungeonSpawnBlockPos = new BlockPos(0, 0, 0);
     @Nullable
     @Unique
-    private ServerWorld oldWorld = null;
+    private ServerLevel oldWorld = null;
 
-    public ServerPlayerEntityMixin(World world, BlockPos pos, float yaw, GameProfile gameProfile) {
+    public ServerPlayerEntityMixin(Level world, BlockPos pos, float yaw, GameProfile gameProfile) {
         super(world, pos, yaw, gameProfile);
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
         this.dungeonPortalBlockPos = new BlockPos(nbt.getInt("DungeonPortalBlockPosX"), nbt.getInt("DungeonPortalBlockPosY"), nbt.getInt("DungeonPortalBlockPosZ"));
         this.dungeonSpawnBlockPos = new BlockPos(nbt.getInt("DungeonSpawnBlockPosX"), nbt.getInt("DungeonSpawnBlockPosY"), nbt.getInt("DungeonSpawnBlockPosZ"));
         if (nbt.contains("DungeonRegistryKey")) {
-            this.oldWorld = this.server.getWorld(RegistryKey.of(RegistryKeys.WORLD, Identifier.of(nbt.getString("DungeonRegistryKey"))));
+            this.oldWorld = this.server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(nbt.getString("DungeonRegistryKey"))));
         }
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
         nbt.putInt("DungeonPortalBlockPosX", this.dungeonPortalBlockPos.getX());
         nbt.putInt("DungeonPortalBlockPosY", this.dungeonPortalBlockPos.getY());
         nbt.putInt("DungeonPortalBlockPosZ", this.dungeonPortalBlockPos.getZ());
@@ -60,12 +60,12 @@ public abstract class ServerPlayerEntityMixin extends PlayerEntity implements Se
         nbt.putInt("DungeonSpawnBlockPosZ", this.dungeonSpawnBlockPos.getZ());
 
         if (this.oldWorld != null) {
-            nbt.putString("DungeonRegistryKey", this.oldWorld.getRegistryKey().getValue().toString());
+            nbt.putString("DungeonRegistryKey", this.oldWorld.dimension().location().toString());
         }
     }
 
     @Override
-    public void setDungeonInfo(ServerWorld world, BlockPos portalPos, BlockPos playerPos) {
+    public void setDungeonInfo(ServerLevel world, BlockPos portalPos, BlockPos playerPos) {
         this.dungeonPortalBlockPos = new BlockPos(portalPos);
         this.dungeonSpawnBlockPos = new BlockPos(playerPos);
         this.oldWorld = world;
@@ -73,7 +73,7 @@ public abstract class ServerPlayerEntityMixin extends PlayerEntity implements Se
 
     @Nullable
     @Override
-    public ServerWorld getOldServerWorld() {
+    public ServerLevel getOldServerWorld() {
         return this.oldWorld;
     }
 

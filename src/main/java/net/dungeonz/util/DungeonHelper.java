@@ -9,24 +9,24 @@ import net.dungeonz.init.DimensionInit;
 import net.dungeonz.network.DungeonServerPacket;
 import net.levelz.access.LevelManagerAccess;
 import net.levelz.level.LevelManager;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.inventory.SimpleInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.loot.LootTable;
-import net.minecraft.loot.context.LootContextParameterSet;
-import net.minecraft.loot.context.LootContextParameters;
-import net.minecraft.loot.context.LootContextTypes;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.TeleportTarget;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.partyaddon.access.GroupManagerAccess;
 import net.partyaddon.group.GroupManager;
 import org.jetbrains.annotations.Nullable;
@@ -37,8 +37,8 @@ import java.util.Map.Entry;
 public class DungeonHelper {
 
     @Nullable
-    public static Dungeon getCurrentDungeon(ServerPlayerEntity playerEntity) {
-        if (playerEntity != null && playerEntity.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD && ((ServerPlayerAccess) playerEntity).getOldServerWorld() != null) {
+    public static Dungeon getCurrentDungeon(ServerPlayer playerEntity) {
+        if (playerEntity != null && playerEntity.level().dimension() == DimensionInit.DUNGEON_WORLD && ((ServerPlayerAccess) playerEntity).getOldServerWorld() != null) {
             BlockEntity blockEntity = ((ServerPlayerAccess) playerEntity).getOldServerWorld().getBlockEntity(((ServerPlayerAccess) playerEntity).getDungeonPortalBlockPos());
             if (blockEntity == null) {
                 return null;
@@ -51,7 +51,7 @@ public class DungeonHelper {
     }
 
     @Nullable
-    public static DungeonPortalEntity getDungeonPortalEntity(ServerPlayerEntity playerEntity) {
+    public static DungeonPortalEntity getDungeonPortalEntity(ServerPlayer playerEntity) {
         if (((ServerPlayerAccess) playerEntity).getOldServerWorld() != null) {
             BlockEntity blockEntity = ((ServerPlayerAccess) playerEntity).getOldServerWorld().getBlockEntity(((ServerPlayerAccess) playerEntity).getDungeonPortalBlockPos());
             if (blockEntity == null) {
@@ -69,7 +69,7 @@ public class DungeonHelper {
         for (Entry<String, HashMap<Integer, Integer>> entry : dungeon.getDifficultyRequiredItemCountMap().entrySet()) {
             List<ItemStack> stacks = new ArrayList<>();
             for (Entry<Integer, Integer> itemIdEntry : entry.getValue().entrySet()) {
-                stacks.add(new ItemStack(Registries.ITEM.get(itemIdEntry.getKey()), itemIdEntry.getValue()));
+                stacks.add(new ItemStack(BuiltInRegistries.ITEM.byId(itemIdEntry.getKey()), itemIdEntry.getValue()));
             }
             requiredItemStackList.put(entry.getKey(), stacks);
         }
@@ -79,29 +79,29 @@ public class DungeonHelper {
     public static Map<String, List<ItemStack>> getPossibleLootItemStackMap(Dungeon dungeon, MinecraftServer server) {
         HashMap<String, List<ItemStack>> possibleLootItemStackMap = new HashMap<String, List<ItemStack>>();
         for (Entry<String, String> entry : dungeon.getDifficultyBossLootTableMap().entrySet()) {
-            LootTable lootTable = server.getReloadableRegistries().getLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.of(entry.getValue())));
-            LootContextParameterSet.Builder builder = new LootContextParameterSet.Builder(server.getOverworld()).add(LootContextParameters.ORIGIN,
-                    server.getPlayerManager().getPlayerList().get(server.getOverworld().getRandom().nextInt(server.getPlayerManager().getPlayerList().size())).getPos());
+            LootTable lootTable = server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.parse(entry.getValue())));
+            LootParams.Builder builder = new LootParams.Builder(server.overworld()).withParameter(LootContextParams.ORIGIN,
+                    server.getPlayerList().getPlayers().get(server.overworld().getRandom().nextInt(server.getPlayerList().getPlayers().size())).position());
 
-            Inventory inventory = new SimpleInventory(27);
-            lootTable.supplyInventory(inventory, builder.build(LootContextTypes.CHEST), server.getOverworld().getRandom().nextLong());
+            Container inventory = new SimpleContainer(27);
+            lootTable.fill(inventory, builder.create(LootContextParamSets.CHEST), server.overworld().getRandom().nextLong());
 
             List<ItemStack> itemStacks = new ArrayList<ItemStack>();
-            for (int i = 0; i < inventory.size(); i++) {
-                if (!inventory.getStack(i).isEmpty()) {
-                    if (inventory.getStack(i).isDamaged()) {
-                        inventory.getStack(i).setDamage(0);
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                if (!inventory.getItem(i).isEmpty()) {
+                    if (inventory.getItem(i).isDamaged()) {
+                        inventory.getItem(i).setDamageValue(0);
                     }
                     boolean contains = false;
                     for (ItemStack itemStack : itemStacks) {
-                        if (ItemStack.areItemsEqual(itemStack, inventory.getStack(i))) {
-                            itemStack.increment(inventory.getStack(i).getCount());
+                        if (ItemStack.isSameItem(itemStack, inventory.getItem(i))) {
+                            itemStack.grow(inventory.getItem(i).getCount());
                             contains = true;
                             break;
                         }
                     }
                     if (!contains) {
-                        itemStacks.add(inventory.getStack(i));
+                        itemStacks.add(inventory.getItem(i));
                     }
                 }
             }
@@ -111,64 +111,64 @@ public class DungeonHelper {
         return possibleLootItemStackMap;
     }
 
-    public static void teleportDungeon(ServerPlayerEntity player, BlockPos dungeonPortalPos) {
-        if (player.getWorld().getBlockEntity(dungeonPortalPos) != null && player.getWorld().getBlockEntity(dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
+    public static void teleportDungeon(ServerPlayer player, BlockPos dungeonPortalPos) {
+        if (player.level().getBlockEntity(dungeonPortalPos) != null && player.level().getBlockEntity(dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
 
-            if (player.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD) {
+            if (player.level().dimension() == DimensionInit.DUNGEON_WORLD) {
                 teleportOutOfDungeon(player);
             } else {
-                ServerWorld dungeonWorld = player.getWorld().getServer().getWorld(DimensionInit.DUNGEON_WORLD);
+                ServerLevel dungeonWorld = player.level().getServer().getLevel(DimensionInit.DUNGEON_WORLD);
                 if (dungeonWorld == null) {
-                    player.sendMessage(Text.literal("Failed to find world, was it registered?"), false);
+                    player.displayClientMessage(Component.literal("Failed to find world, was it registered?"), false);
                     return;
                 }
                 if (dungeonPortalEntity.getDungeon() != null) {
                     if ((dungeonPortalEntity.getDungeonPlayerCount() + dungeonPortalEntity.getDeadDungeonPlayerUUIDs().size() + dungeonPortalEntity.getWaitingUuids().size()) < dungeonPortalEntity
-                            .getMaxGroupSize() || dungeonPortalEntity.getWaitingUuids().contains(player.getUuid())) {
+                            .getMaxGroupSize() || dungeonPortalEntity.getWaitingUuids().contains(player.getUUID())) {
 
-                        if (dungeonPortalEntity.isOnCooldown((int) dungeonWorld.getTime())) {
-                            player.sendMessage(Text.translatable("text.dungeonz.dungeon_cooldown"), false);
+                        if (dungeonPortalEntity.isOnCooldown((int) dungeonWorld.getGameTime())) {
+                            player.displayClientMessage(Component.translatable("text.dungeonz.dungeon_cooldown"), false);
                             return;
                         }
                         if (dungeonPortalEntity.getDungeonPlayerCount() > 0 && dungeonPortalEntity.getPrivateGroup()) {
                             if (DungeonzMain.isPartyAddonLoaded) {
                                 GroupManager groupManager = ((GroupManagerAccess) player).getGroupManager();
                                 if (groupManager.getGroupPlayerIdList().isEmpty() || !groupManager.getGroupPlayerIdList().contains(dungeonPortalEntity.getDungeonPlayerUuids().get(0))) {
-                                    player.sendMessage(Text.translatable("text.dungeonz.dungeon_private"), false);
+                                    player.displayClientMessage(Component.translatable("text.dungeonz.dungeon_private"), false);
                                     return;
                                 }
                             } else {
-                                player.sendMessage(Text.translatable("text.dungeonz.dungeon_private"), false);
+                                player.displayClientMessage(Component.translatable("text.dungeonz.dungeon_private"), false);
                                 return;
                             }
                         }
-                        if (!dungeonPortalEntity.getWaitingUuids().isEmpty() && dungeonPortalEntity.getWaitingUuids().contains(player.getUuid())) {
-                            player.closeHandledScreen();
+                        if (!dungeonPortalEntity.getWaitingUuids().isEmpty() && dungeonPortalEntity.getWaitingUuids().contains(player.getUUID())) {
+                            player.closeContainer();
                             return;
                         }
                         if (DungeonzMain.isLevelZLoaded) {
                             LevelManager levelManager = ((LevelManagerAccess) player).getLevelManager();
                             if (levelManager.getOverallLevel() < dungeonPortalEntity.getDungeon().getRequiredLevel()) {
-                                player.sendMessage(Text.translatable("text.dungeonz.required_level", dungeonPortalEntity.getDungeon().getRequiredLevel()), false);
+                                player.displayClientMessage(Component.translatable("text.dungeonz.required_level", dungeonPortalEntity.getDungeon().getRequiredLevel()), false);
                                 return;
                             }
                         }
                         boolean joinRunningDungeon = dungeonPortalEntity.getDungeonPlayerCount() > 0 && dungeonPortalEntity.getdungeonTeleportCountdown() <= 0;
-                        if (joinRunningDungeon && dungeonPortalEntity.getDeadDungeonPlayerUUIDs().contains(player.getUuid()) && !dungeonPortalEntity.getDungeon().isRespawnAllowed()) {
-                            player.sendMessage(Text.translatable("text.dungeonz.dead_player"), false);
-                            player.closeHandledScreen();
+                        if (joinRunningDungeon && dungeonPortalEntity.getDeadDungeonPlayerUUIDs().contains(player.getUUID()) && !dungeonPortalEntity.getDungeon().isRespawnAllowed()) {
+                            player.displayClientMessage(Component.translatable("text.dungeonz.dead_player"), false);
+                            player.closeContainer();
                             return;
                         }
                         if (!hasRequiredItemStacks(player, dungeonPortalEntity)) {
-                            player.sendMessage(Text.translatable("text.dungeonz.missing"), false);
+                            player.displayClientMessage(Component.translatable("text.dungeonz.missing"), false);
                             return;
                         }
 
-                        UUID playerUuid = player.getUuid();
+                        UUID playerUuid = player.getUUID();
                         if (dungeonPortalEntity.getDungeonPlayerCount() <= 0 && dungeonPortalEntity.getMinGroupSize() > 1) {
                             dungeonPortalEntity.addWaitingUuid(playerUuid);
                             if (dungeonPortalEntity.getMinGroupSize() > dungeonPortalEntity.getWaitingUuids().size()) {
-                                player.sendMessage(Text.translatable("text.dungeonz.dungeon_min_group_size", (dungeonPortalEntity.getMinGroupSize() - dungeonPortalEntity.getWaitingUuids().size())),
+                                player.displayClientMessage(Component.translatable("text.dungeonz.dungeon_min_group_size", (dungeonPortalEntity.getMinGroupSize() - dungeonPortalEntity.getWaitingUuids().size())),
                                         false);
                                 return;
                             } else if (dungeonPortalEntity.getdungeonTeleportCountdown() <= 0) {
@@ -179,24 +179,24 @@ public class DungeonHelper {
                             startDungeonTeleportCountdown(player, dungeonWorld, dungeonPortalEntity);
                         } else if (dungeonPortalEntity.getdungeonTeleportCountdown() > 0) {
                             dungeonPortalEntity.addWaitingUuid(playerUuid);
-                            player.closeHandledScreen();
+                            player.closeContainer();
                         } else {
                             payAndTeleportPlayer(player, dungeonWorld, dungeonPortalEntity, dungeonPortalPos);
                         }
                     } else {
-                        player.sendMessage(Text.translatable("text.dungeonz.dungeon_full"), false);
+                        player.displayClientMessage(Component.translatable("text.dungeonz.dungeon_full"), false);
                     }
                 } else {
-                    player.sendMessage(Text.translatable("text.dungeonz.dungeon_missing"), false);
+                    player.displayClientMessage(Component.translatable("text.dungeonz.dungeon_missing"), false);
                 }
             }
         }
     }
 
-    private static void startDungeonTeleportCountdown(ServerPlayerEntity player, ServerWorld dungeonWorld, DungeonPortalEntity dungeonPortalEntity) {
-        player.closeHandledScreen();
+    private static void startDungeonTeleportCountdown(ServerPlayer player, ServerLevel dungeonWorld, DungeonPortalEntity dungeonPortalEntity) {
+        player.closeContainer();
         if (!dungeonPortalEntity.startDungeonTeleportCountdown(dungeonWorld)) {
-            player.sendMessage(Text.translatable("text.dungeonz.dungeon_missing"), false);
+            player.displayClientMessage(Component.translatable("text.dungeonz.dungeon_missing"), false);
         }
     }
 
@@ -204,16 +204,16 @@ public class DungeonHelper {
         return getRequiredItemStackList(dungeonPortalEntity.getDungeon()).getOrDefault(dungeonPortalEntity.getDifficulty(), List.of());
     }
 
-    private static boolean hasRequiredItemStacks(ServerPlayerEntity player, DungeonPortalEntity dungeonPortalEntity) {
+    private static boolean hasRequiredItemStacks(ServerPlayer player, DungeonPortalEntity dungeonPortalEntity) {
         return player.isCreative() || InventoryHelper.hasRequiredItemStacks(player.getInventory(), getRequiredItemStacks(dungeonPortalEntity));
     }
 
-    public static void payAndTeleportPlayer(ServerPlayerEntity player, ServerWorld dungeonWorld, DungeonPortalEntity dungeonPortalEntity, BlockPos dungeonPortalPos) {
+    public static void payAndTeleportPlayer(ServerPlayer player, ServerLevel dungeonWorld, DungeonPortalEntity dungeonPortalEntity, BlockPos dungeonPortalPos) {
         if (dungeonPortalEntity.getDungeon() == null) {
             return;
         }
         if (!hasRequiredItemStacks(player, dungeonPortalEntity)) {
-            player.sendMessage(Text.translatable("text.dungeonz.missing"), false);
+            player.displayClientMessage(Component.translatable("text.dungeonz.missing"), false);
             return;
         }
         if (!player.isCreative()) {
@@ -222,23 +222,23 @@ public class DungeonHelper {
         teleportPlayer(player, dungeonWorld, dungeonPortalEntity, dungeonPortalPos);
     }
 
-    public static void teleportPlayer(ServerPlayerEntity serverPlayerEntity, ServerWorld dungeonWorld, DungeonPortalEntity dungeonPortalEntity, BlockPos dungeonPortalPos) {
+    public static void teleportPlayer(ServerPlayer serverPlayerEntity, ServerLevel dungeonWorld, DungeonPortalEntity dungeonPortalEntity, BlockPos dungeonPortalPos) {
         if (dungeonPortalEntity.getDungeon() == null) {
             return;
         }
-        ServerPlayerEntity playerEntity = (ServerPlayerEntity) serverPlayerEntity.teleportTo(DungeonPlacementHandler.enter(serverPlayerEntity, dungeonWorld, serverPlayerEntity.getServerWorld(),
+        ServerPlayer playerEntity = (ServerPlayer) serverPlayerEntity.changeDimension(DungeonPlacementHandler.enter(serverPlayerEntity, dungeonWorld, serverPlayerEntity.serverLevel(),
                 dungeonPortalEntity, dungeonPortalPos, dungeonPortalEntity.getDifficulty(), dungeonPortalEntity.getDungeon().isPositiveEffectsAllowed()));
 
         DungeonServerPacket.writeS2CDungeonInfoPacket(playerEntity, dungeonPortalEntity.getDungeon().getBreakableBlockIdList(), dungeonPortalEntity.getDungeon().getplaceableBlockIdList(),
                 dungeonPortalEntity.getDungeon().isElytraAllowed());
     }
 
-    public static void teleportOutOfDungeon(ServerPlayerEntity player) {
-        ServerWorld oldWorld = ((ServerPlayerAccess) player).getOldServerWorld();
+    public static void teleportOutOfDungeon(ServerPlayer player) {
+        ServerLevel oldWorld = ((ServerPlayerAccess) player).getOldServerWorld();
         if (oldWorld != null) {
-            player.teleportTo(DungeonPlacementHandler.leave(player, oldWorld));
+            player.changeDimension(DungeonPlacementHandler.leave(player, oldWorld));
         } else {
-            player.teleportTo(player.getRespawnTarget(true, TeleportTarget.NO_OP));
+            player.changeDimension(player.findRespawnPositionAndUseSpawnBlock(true, DimensionTransition.DO_NOTHING));
         }
     }
 

@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.dungeonz.init.DimensionInit;
-import net.minecraft.world.World;
-import net.minecraft.world.explosion.Explosion;
-import net.minecraft.world.explosion.Explosion.DestructionType;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Explosion.BlockInteraction;
+import net.minecraft.world.level.Level;
 
 @Mixin(Explosion.class)
 public class ExplosionMixin {
@@ -19,17 +19,17 @@ public class ExplosionMixin {
     @Shadow
     @Mutable
     @Final
-    private World world;
+    private Level level;
 
     @Shadow
     @Mutable
     @Final
-    private DestructionType destructionType;
+    private BlockInteraction blockInteraction;
 
-    @Inject(method = "affectWorld", at = @At("HEAD"))
+    @Inject(method = "finalizeExplosion", at = @At("HEAD"))
     private void affectWorldMixin(boolean particles, CallbackInfo info) {
-        if (world.getRegistryKey() == DimensionInit.DUNGEON_WORLD) {
-            destructionType = DestructionType.KEEP;
+        if (level.dimension() == DimensionInit.DUNGEON_WORLD) {
+            blockInteraction = BlockInteraction.KEEP;
         }
     }
 

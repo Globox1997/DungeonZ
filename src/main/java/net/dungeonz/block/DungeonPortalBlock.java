@@ -1,14 +1,6 @@
 package net.dungeonz.block;
 
 import java.util.Iterator;
-
-import net.minecraft.block.FluidFillable;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.fluid.Fluid;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.WorldAccess;
 import org.jetbrains.annotations.Nullable;
 
 import com.mojang.serialization.MapCodec;
@@ -18,101 +10,106 @@ import net.dungeonz.block.entity.DungeonPortalEntity;
 import net.dungeonz.init.BlockInit;
 import net.dungeonz.network.DungeonServerPacket;
 import net.dungeonz.util.DungeonHelper;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityTicker;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.LiquidBlockContainer;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.partyaddon.access.GroupManagerAccess;
 import net.partyaddon.network.PartyAddonServerPacket;
 
-public class DungeonPortalBlock extends BlockWithEntity implements FluidFillable {
+public class DungeonPortalBlock extends BaseEntityBlock implements LiquidBlockContainer {
 
-    public static final MapCodec<DungeonPortalBlock> CODEC = DungeonPortalBlock.createCodec(DungeonPortalBlock::new);
+    public static final MapCodec<DungeonPortalBlock> CODEC = DungeonPortalBlock.simpleCodec(DungeonPortalBlock::new);
 
-    public DungeonPortalBlock(Settings settings) {
+    public DungeonPortalBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new DungeonPortalEntity(pos, state);
     }
 
     @Override
-    public BlockRenderType getRenderType(BlockState state) {
-        return BlockRenderType.ENTITYBLOCK_ANIMATED;
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (player.getWorld().getBlockEntity(pos) != null && player.getWorld().getBlockEntity(pos) instanceof DungeonPortalEntity dungeonPortalEntity) {
+    public InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        if (player.level().getBlockEntity(pos) != null && player.level().getBlockEntity(pos) instanceof DungeonPortalEntity dungeonPortalEntity) {
             if (isOtherDungeonPortalBlockNearby(world, pos)) {
                 BlockPos mainPos = getMainDungeonPortalBlockPos(world, pos);
                 if (mainPos == null || !(world.getBlockEntity(mainPos) instanceof DungeonPortalEntity mainDungeonPortalEntity)) {
-                    return super.onUse(state, world, pos, player, hit);
+                    return super.useWithoutItem(state, world, pos, player, hit);
                 }
                 dungeonPortalEntity = mainDungeonPortalEntity;
                 pos = mainPos;
             }
-            if (player.isCreativeLevelTwoOp() && (dungeonPortalEntity.getDungeon() == null || player.isSneaking())) {
-                if (!world.isClient()) {
-                    DungeonServerPacket.writeS2COpenOpScreenPacket((ServerPlayerEntity) player, dungeonPortalEntity, null);
+            if (player.canUseGameMasterBlocks() && (dungeonPortalEntity.getDungeon() == null || player.isShiftKeyDown())) {
+                if (!world.isClientSide()) {
+                    DungeonServerPacket.writeS2COpenOpScreenPacket((ServerPlayer) player, dungeonPortalEntity, null);
                 }
-                return ActionResult.success(world.isClient());
+                return InteractionResult.sidedSuccess(world.isClientSide());
             } else if (dungeonPortalEntity.getDungeon() != null) {
-                if (!world.isClient()) {
+                if (!world.isClientSide()) {
                     if (DungeonzMain.isPartyAddonLoaded) {
-                        PartyAddonServerPacket.writeS2CSyncGroupManagerPacket((ServerPlayerEntity) player, ((GroupManagerAccess) player).getGroupManager());
+                        PartyAddonServerPacket.writeS2CSyncGroupManagerPacket((ServerPlayer) player, ((GroupManagerAccess) player).getGroupManager());
                     }
-                    player.openHandledScreen(state.createScreenHandlerFactory(world, pos));
+                    player.openMenu(state.getMenuProvider(world, pos));
                 }
-                return ActionResult.success(world.isClient());
+                return InteractionResult.sidedSuccess(world.isClientSide());
             }
         }
-        return super.onUse(state, world, pos, player, hit);
+        return super.useWithoutItem(state, world, pos, player, hit);
     }
 
     @Override
-    public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
-        if (!world.isClient() && !entity.hasVehicle() && !entity.hasPassengers() && entity.canUsePortals(false) && entity instanceof ServerPlayerEntity) {
-            if (!entity.hasPortalCooldown()) {
+    public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
+        if (!world.isClientSide() && !entity.isPassenger() && !entity.isVehicle() && entity.canUsePortal(false) && entity instanceof ServerPlayer) {
+            if (!entity.isOnPortalCooldown()) {
                 if (isOtherDungeonPortalBlockNearby(world, pos)) {
                     pos = getMainDungeonPortalBlockPos(world, pos);
                 }
                 if (pos != null) {
-                    DungeonHelper.teleportDungeon((ServerPlayerEntity) entity, pos);
+                    DungeonHelper.teleportDungeon((ServerPlayer) entity, pos);
                 }
-                entity.resetPortalCooldown();
+                entity.setPortalCooldown();
             }
         }
     }
 
     @Override
-    protected boolean canBucketPlace(BlockState state, Fluid fluid) {
+    protected boolean canBeReplaced(BlockState state, Fluid fluid) {
         return false;
     }
 
     @Override
     @Nullable
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return DungeonGateBlock.validateTicker(type, BlockInit.DUNGEON_PORTAL_ENTITY, world.isClient() ? DungeonPortalEntity::clientTick : DungeonPortalEntity::serverTick);
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level world, BlockState state, BlockEntityType<T> type) {
+        return DungeonGateBlock.createTickerHelper(type, BlockInit.DUNGEON_PORTAL_ENTITY, world.isClientSide() ? DungeonPortalEntity::clientTick : DungeonPortalEntity::serverTick);
     }
 
-    public static boolean isOtherDungeonPortalBlockNearby(World world, BlockPos pos) {
-        for (BlockPos checkPos : BlockPos.iterateOutwards(pos, 1, 1, 1)) {
+    public static boolean isOtherDungeonPortalBlockNearby(Level world, BlockPos pos) {
+        for (BlockPos checkPos : BlockPos.withinManhattan(pos, 1, 1, 1)) {
             if (checkPos.equals(pos)) {
                 continue;
             }
-            if (world.getBlockState(checkPos).isOf(BlockInit.DUNGEON_PORTAL)) {
+            if (world.getBlockState(checkPos).is(BlockInit.DUNGEON_PORTAL)) {
                 return true;
             }
         }
@@ -120,34 +117,34 @@ public class DungeonPortalBlock extends BlockWithEntity implements FluidFillable
     }
 
     @Nullable
-    public static BlockPos getMainDungeonPortalBlockPos(World world, BlockPos pos) {
+    public static BlockPos getMainDungeonPortalBlockPos(Level world, BlockPos pos) {
         BlockPos checkPos = new BlockPos(pos);
         for (int i = 1; i < 30; i++) {
-            if (world.getBlockState(checkPos.east(1)).isOf(BlockInit.DUNGEON_PORTAL)) {
+            if (world.getBlockState(checkPos.east(1)).is(BlockInit.DUNGEON_PORTAL)) {
                 checkPos = checkPos.east(1);
             } else {
                 break;
             }
         }
         for (int i = 1; i < 30; i++) {
-            if (world.getBlockState(checkPos.south(1)).isOf(BlockInit.DUNGEON_PORTAL)) {
+            if (world.getBlockState(checkPos.south(1)).is(BlockInit.DUNGEON_PORTAL)) {
                 checkPos = checkPos.south(1);
             } else {
                 break;
             }
         }
         for (int i = 1; i < 30; i++) {
-            if (world.getBlockState(checkPos.down(1)).isOf(BlockInit.DUNGEON_PORTAL)) {
-                checkPos = checkPos.down(1);
+            if (world.getBlockState(checkPos.below(1)).is(BlockInit.DUNGEON_PORTAL)) {
+                checkPos = checkPos.below(1);
             } else {
                 break;
             }
         }
-        return world.getBlockEntity(checkPos) instanceof DungeonPortalEntity dungeonPortalEntity ? dungeonPortalEntity.getPos() : null;
+        return world.getBlockEntity(checkPos) instanceof DungeonPortalEntity dungeonPortalEntity ? dungeonPortalEntity.getBlockPos() : null;
     }
 
     @Nullable
-    public static DungeonPortalEntity getMainDungeonPortalEntity(World world, BlockPos pos) {
+    public static DungeonPortalEntity getMainDungeonPortalEntity(Level world, BlockPos pos) {
         if (getMainDungeonPortalBlockPos(world, pos) != null) {
             return (DungeonPortalEntity) world.getBlockEntity(getMainDungeonPortalBlockPos(world, pos));
         }
@@ -155,18 +152,18 @@ public class DungeonPortalBlock extends BlockWithEntity implements FluidFillable
     }
 
     @Override
-    protected MapCodec<? extends BlockWithEntity> getCodec() {
+    protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
     }
 
     // Used for not getting removed by water
     @Override
-    public boolean canFillWithFluid(@Nullable PlayerEntity player, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
+    public boolean canPlaceLiquid(@Nullable Player player, BlockGetter world, BlockPos pos, BlockState state, Fluid fluid) {
         return false;
     }
 
     @Override
-    public boolean tryFillWithFluid(WorldAccess world, BlockPos pos, BlockState state, FluidState fluidState) {
+    public boolean placeLiquid(LevelAccessor world, BlockPos pos, BlockState state, FluidState fluidState) {
         return false;
     }
 }

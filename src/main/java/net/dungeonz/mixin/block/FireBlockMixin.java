@@ -7,17 +7,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.dungeonz.init.ConfigInit;
 import net.dungeonz.init.DimensionInit;
-import net.minecraft.block.FireBlock;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.BlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.FireBlock;
 
 @Mixin(FireBlock.class)
 public class FireBlockMixin {
 
-    @Inject(method = "areBlocksAroundFlammable", at = @At("HEAD"), cancellable = true)
-    private void areBlocksAroundFlammableMixin(BlockView world, BlockPos pos, CallbackInfoReturnable<Boolean> info) {
-        if ((world instanceof ServerWorld && ((ServerWorld) world).getRegistryKey() == DimensionInit.DUNGEON_WORLD) || ConfigInit.CONFIG.devMode) {
+    @Inject(method = "isValidFireLocation", at = @At("HEAD"), cancellable = true)
+    private void areBlocksAroundFlammableMixin(BlockGetter world, BlockPos pos, CallbackInfoReturnable<Boolean> info) {
+        if ((world instanceof ServerLevel && ((ServerLevel) world).dimension() == DimensionInit.DUNGEON_WORLD) || ConfigInit.CONFIG.devMode) {
             info.cancel();
         }
     }

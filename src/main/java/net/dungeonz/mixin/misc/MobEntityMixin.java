@@ -9,19 +9,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.dungeonz.access.BossEntityAccess;
 import net.dungeonz.block.entity.DungeonPortalEntity;
 import net.dungeonz.init.BlockInit;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 
-@Mixin(MobEntity.class)
+@Mixin(Mob.class)
 public abstract class MobEntityMixin extends LivingEntity implements BossEntityAccess {
 
     @Unique
@@ -31,12 +31,12 @@ public abstract class MobEntityMixin extends LivingEntity implements BossEntityA
     @Unique
     private String worldRegistryKey = "";
 
-    public MobEntityMixin(EntityType<? extends LivingEntity> entityType, World world) {
+    public MobEntityMixin(EntityType<? extends LivingEntity> entityType, Level world) {
         super(entityType, world);
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
         if (this.isDungeonBossEntity) {
             nbt.putBoolean("IsDungeonBossEntity", this.isDungeonBossEntity);
             nbt.putString("WorldRegistryKey", this.worldRegistryKey);
@@ -46,8 +46,8 @@ public abstract class MobEntityMixin extends LivingEntity implements BossEntityA
         }
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
         if (nbt.contains("IsDungeonBossEntity")) {
             this.isDungeonBossEntity = nbt.getBoolean("IsDungeonBossEntity");
             this.worldRegistryKey = nbt.getString("WorldRegistryKey");
@@ -56,18 +56,18 @@ public abstract class MobEntityMixin extends LivingEntity implements BossEntityA
     }
 
     @Override
-    public void onDeath(DamageSource damageSource) {
-        if (!this.getWorld().isClient() && this.isDungeonBossEntity) {
-            ServerWorld nonDungeonWorld = getWorld().getServer().getWorld(RegistryKey.of(RegistryKeys.WORLD, Identifier.of(this.worldRegistryKey)));
+    public void die(DamageSource damageSource) {
+        if (!this.level().isClientSide() && this.isDungeonBossEntity) {
+            ServerLevel nonDungeonWorld = level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(this.worldRegistryKey)));
 
             if (nonDungeonWorld != null && nonDungeonWorld.getBlockEntity(this.portalPos) != null && nonDungeonWorld.getBlockEntity(this.portalPos) instanceof DungeonPortalEntity) {
-                ((DungeonPortalEntity) nonDungeonWorld.getBlockEntity(this.portalPos)).finishDungeon((ServerWorld) this.getWorld(), this.getBlockPos());
+                ((DungeonPortalEntity) nonDungeonWorld.getBlockEntity(this.portalPos)).finishDungeon((ServerLevel) this.level(), this.blockPosition());
             } else {
-                this.getWorld().setBlockState(this.getBlockPos(), BlockInit.DUNGEON_PORTAL.getDefaultState());
+                this.level().setBlockAndUpdate(this.blockPosition(), BlockInit.DUNGEON_PORTAL.defaultBlockState());
             }
 
         }
-        super.onDeath(damageSource);
+        super.die(damageSource);
 
     }
 

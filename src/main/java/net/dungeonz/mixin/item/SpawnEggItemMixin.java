@@ -10,41 +10,41 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 import net.dungeonz.block.entity.DungeonSpawnerEntity;
 import net.dungeonz.block.logic.DungeonSpawnerLogic;
 import net.dungeonz.init.BlockInit;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.item.SpawnEggItem;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
-import net.minecraft.world.event.GameEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
 
 @Mixin(SpawnEggItem.class)
 public class SpawnEggItemMixin {
 
-    @Inject(method = "useOnBlock", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/World;getBlockState(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/BlockState;"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
-    private void useOnBlockMixin(ItemUsageContext context, CallbackInfoReturnable<ActionResult> info, World world, ItemStack itemStack, BlockPos blockPos, Direction direction,
+    @Inject(method = "useOn", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
+    private void useOnBlockMixin(UseOnContext context, CallbackInfoReturnable<InteractionResult> info, Level world, ItemStack itemStack, BlockPos blockPos, Direction direction,
             BlockState blockState) {
         BlockEntity blockEntity;
-        if (blockState.isOf(BlockInit.DUNGEON_SPAWNER) && (blockEntity = world.getBlockEntity(blockPos)) instanceof DungeonSpawnerEntity) {
+        if (blockState.is(BlockInit.DUNGEON_SPAWNER) && (blockEntity = world.getBlockEntity(blockPos)) instanceof DungeonSpawnerEntity) {
             DungeonSpawnerLogic dungeonSpawnerLogic = ((DungeonSpawnerEntity) blockEntity).getLogic();
-            EntityType<?> entityType = this.getEntityType(itemStack);
+            EntityType<?> entityType = this.getType(itemStack);
             dungeonSpawnerLogic.setEntityId(entityType);
-            blockEntity.markDirty();
-            world.updateListeners(blockPos, blockState, blockState, Block.NOTIFY_ALL);
-            world.emitGameEvent(context.getPlayer(), GameEvent.BLOCK_CHANGE, blockPos);
-            itemStack.decrement(1);
-            info.setReturnValue(ActionResult.CONSUME);
+            blockEntity.setChanged();
+            world.sendBlockUpdated(blockPos, blockState, blockState, Block.UPDATE_ALL);
+            world.gameEvent(context.getPlayer(), GameEvent.BLOCK_CHANGE, blockPos);
+            itemStack.shrink(1);
+            info.setReturnValue(InteractionResult.CONSUME);
         }
 
     }
 
     @Shadow
-    public EntityType<?> getEntityType(ItemStack stack) {
+    public EntityType<?> getType(ItemStack stack) {
         return null;
     }
 }

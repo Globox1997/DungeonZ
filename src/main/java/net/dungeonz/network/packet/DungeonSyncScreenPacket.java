@@ -1,22 +1,22 @@
 package net.dungeonz.network.packet;
 
 import net.dungeonz.DungeonzMain;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-public record DungeonSyncScreenPacket(BlockPos blockPos, String difficulty) implements CustomPayload {
+public record DungeonSyncScreenPacket(BlockPos blockPos, String difficulty) implements CustomPacketPayload {
 
-    public static final CustomPayload.Id<DungeonSyncScreenPacket> PACKET_ID = new CustomPayload.Id<>(DungeonzMain.identifierOf("dungeon_sync_screen_packet"));
+    public static final CustomPacketPayload.Type<DungeonSyncScreenPacket> PACKET_ID = new CustomPacketPayload.Type<>(DungeonzMain.identifierOf("dungeon_sync_screen_packet"));
 
-    public static final PacketCodec<RegistryByteBuf, DungeonSyncScreenPacket> PACKET_CODEC = PacketCodec.of((value, buf) -> {
+    public static final StreamCodec<RegistryFriendlyByteBuf, DungeonSyncScreenPacket> PACKET_CODEC = StreamCodec.ofMember((value, buf) -> {
         buf.writeBlockPos(value.blockPos);
-        buf.writeString(value.difficulty);
-    }, buf -> new DungeonSyncScreenPacket(buf.readBlockPos(), buf.readString()));
+        buf.writeUtf(value.difficulty);
+    }, buf -> new DungeonSyncScreenPacket(buf.readBlockPos(), buf.readUtf()));
 
     @Override
-    public Id<? extends CustomPayload> getId() {
+    public Type<? extends CustomPacketPayload> type() {
         return PACKET_ID;
     }
 

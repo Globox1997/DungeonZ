@@ -1,25 +1,24 @@
 package net.dungeonz.network.packet;
 
 import net.dungeonz.DungeonzMain;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import java.util.List;
 
-public record DungeonInfoPacket(List<Integer> breakableBlockIdList, List<Integer> placeableBlockIdList, boolean allowElytra) implements CustomPayload {
+public record DungeonInfoPacket(List<Integer> breakableBlockIdList, List<Integer> placeableBlockIdList, boolean allowElytra) implements CustomPacketPayload {
 
-    public static final CustomPayload.Id<DungeonInfoPacket> PACKET_ID = new CustomPayload.Id<>(DungeonzMain.identifierOf("dungeon_info_packet"));
+    public static final CustomPacketPayload.Type<DungeonInfoPacket> PACKET_ID = new CustomPacketPayload.Type<>(DungeonzMain.identifierOf("dungeon_info_packet"));
 
-    public static final PacketCodec<RegistryByteBuf, DungeonInfoPacket> PACKET_CODEC = PacketCodec.of((value, buf) -> {
-        buf.writeCollection(value.breakableBlockIdList, PacketByteBuf::writeInt);
-        buf.writeCollection(value.placeableBlockIdList, PacketByteBuf::writeInt);
+    public static final StreamCodec<RegistryFriendlyByteBuf, DungeonInfoPacket> PACKET_CODEC = StreamCodec.ofMember((value, buf) -> {
+        buf.writeCollection(value.breakableBlockIdList, FriendlyByteBuf::writeInt);
+        buf.writeCollection(value.placeableBlockIdList, FriendlyByteBuf::writeInt);
         buf.writeBoolean(value.allowElytra);
-    }, buf -> new DungeonInfoPacket(buf.readList(PacketByteBuf::readInt), buf.readList(PacketByteBuf::readInt), buf.readBoolean()));
+    }, buf -> new DungeonInfoPacket(buf.readList(FriendlyByteBuf::readInt), buf.readList(FriendlyByteBuf::readInt), buf.readBoolean()));
 
     @Override
-    public Id<? extends CustomPayload> getId() {
+    public Type<? extends CustomPacketPayload> type() {
         return PACKET_ID;
     }
 

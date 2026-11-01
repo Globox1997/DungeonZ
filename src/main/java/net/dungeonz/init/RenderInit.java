@@ -10,27 +10,27 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.gui.screen.ingame.HandledScreens;
-import net.minecraft.client.item.CompassAnglePredicateProvider;
-import net.minecraft.client.item.ModelPredicateProviderRegistry;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.client.renderer.item.CompassItemPropertyFunction;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 public class RenderInit {
 
     public static void init() {
-        BlockRenderLayerMap.INSTANCE.putBlock(BlockInit.DUNGEON_SPAWNER, RenderLayer.getCutout());
-        BlockRenderLayerMap.INSTANCE.putBlock(BlockInit.DUNGEON_GATE, RenderLayer.getCutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(BlockInit.DUNGEON_SPAWNER, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(BlockInit.DUNGEON_GATE, RenderType.cutout());
 
-        BlockEntityRendererFactories.register(BlockInit.DUNGEON_PORTAL_ENTITY, DungeonPortalRenderer::new);
-        BlockEntityRendererFactories.register(BlockInit.DUNGEON_SPAWNER_ENTITY, DungeonSpawnerRenderer::new);
-        BlockEntityRendererFactories.register(BlockInit.DUNGEON_GATE_ENTITY, DungeonGateRenderer::new);
+        BlockEntityRenderers.register(BlockInit.DUNGEON_PORTAL_ENTITY, DungeonPortalRenderer::new);
+        BlockEntityRenderers.register(BlockInit.DUNGEON_SPAWNER_ENTITY, DungeonSpawnerRenderer::new);
+        BlockEntityRenderers.register(BlockInit.DUNGEON_GATE_ENTITY, DungeonGateRenderer::new);
 
-        HandledScreens.register(BlockInit.PORTAL, DungeonPortalScreen::new);
+        MenuScreens.register(BlockInit.PORTAL, DungeonPortalScreen::new);
 
-        ModelPredicateProviderRegistry.register(ItemInit.DUNGEON_COMPASS, Identifier.of("angle"), new CompassAnglePredicateProvider((world, stack, entity) -> {
+        ItemProperties.register(ItemInit.DUNGEON_COMPASS, ResourceLocation.parse("angle"), new CompassItemPropertyFunction((world, stack, entity) -> {
             return DungeonCompassItem.createGlobalDungeonStructurePos(world, stack);
         }));
         HudRenderCallback.EVENT.register((drawContext, tickDelta) -> {

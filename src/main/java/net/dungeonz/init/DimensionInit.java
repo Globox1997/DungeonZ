@@ -2,20 +2,20 @@ package net.dungeonz.init;
 
 import net.dungeonz.DungeonzMain;
 import net.dungeonz.dungeon.DungeonChunkGenerator;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.world.World;
-import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
 
 public class DimensionInit {
 
-    public static final RegistryKey<World> DUNGEON_WORLD = RegistryKey.of(RegistryKeys.WORLD, DungeonzMain.identifierOf("dungeon"));
-    public static final RegistryKey<DimensionType> DUNGEON_DIMENSION_TYPE_KEY = RegistryKey.of(RegistryKeys.DIMENSION_TYPE, DungeonzMain.identifierOf("dungeon"));
+    public static final ResourceKey<Level> DUNGEON_WORLD = ResourceKey.create(Registries.DIMENSION, DungeonzMain.identifierOf("dungeon"));
+    public static final ResourceKey<DimensionType> DUNGEON_DIMENSION_TYPE_KEY = ResourceKey.create(Registries.DIMENSION_TYPE, DungeonzMain.identifierOf("dungeon"));
 
     public static void init() {
-        Registry.register(Registries.CHUNK_GENERATOR, DungeonzMain.identifierOf("dungeon"), DungeonChunkGenerator.CODEC);
+        Registry.register(BuiltInRegistries.CHUNK_GENERATOR, DungeonzMain.identifierOf("dungeon"), DungeonChunkGenerator.CODEC);
     }
 
 }

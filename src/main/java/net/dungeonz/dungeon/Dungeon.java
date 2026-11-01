@@ -1,9 +1,9 @@
 package net.dungeonz.dungeon;
 
 import net.dungeonz.DungeonzMain;
-import net.minecraft.entity.EntityType;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -38,7 +38,7 @@ public class Dungeon {
 
     private final EntityType<?> bossEntityType;
     @Nullable
-    private final NbtCompound bossNbtCompound;
+    private final CompoundTag bossNbtCompound;
     private final int bossBlockId;
     private final int bossLootBlockId;
 
@@ -56,15 +56,15 @@ public class Dungeon {
     private final int cooldown;
 
     @Nullable
-    private final Identifier dungeonBackgroundId;
-    private final Identifier dungeonStructurePoolId;
+    private final ResourceLocation dungeonBackgroundId;
+    private final ResourceLocation dungeonStructurePoolId;
 
     public Dungeon(String dungeonTypeId, HashMap<Integer, List<EntityType<?>>> blockIdEntityMap, HashMap<Integer, HashMap<String, Float>> blockIdEntitySpawnChance,
                     HashMap<Integer, Integer> blockIdBlockReplacement, HashMap<Integer, Integer> spawnerEntityIdCountMap, HashMap<String, HashMap<Integer, Integer>> difficultyRequiredItemCountMap, List<Integer> breakableBlockIds,
                     List<Integer> placeableBlockIds, List<String> difficultyList, HashMap<String, Float> difficultyMobHealthModificator, HashMap<String, Float> difficultyMobDamageModificator, HashMap<String, Float> difficultyMobProtectionModificator, HashMap<String, Float> difficultyMobSpeedModificator,
                     HashMap<String, List<String>> difficultyLootTableIds, HashMap<String, Float> difficultyBossHealthModificator, HashMap<String, Float> difficultyBossDamageModificator, HashMap<String, Float> difficultyBossProtectionModificator, HashMap<String, Float> difficultyBossSpeedModificator,
-                    HashMap<String, String> difficultyBossLootTable, EntityType<?> bossEntityType, @Nullable NbtCompound bossNbtCompound, int bossBlockId, int bossLootBlockId, int exitBlockId, boolean allowRespawn,
-                    boolean allowElytra, boolean keepInventory, boolean allowEnderPearl, boolean allowPositiveEffects, int maxGroupSize, int minGroupSize, int requiredLevel, int cooldown, @Nullable Identifier dungeonBackgroundId, Identifier dungeonStructurePoolId) {
+                    HashMap<String, String> difficultyBossLootTable, EntityType<?> bossEntityType, @Nullable CompoundTag bossNbtCompound, int bossBlockId, int bossLootBlockId, int exitBlockId, boolean allowRespawn,
+                    boolean allowElytra, boolean keepInventory, boolean allowEnderPearl, boolean allowPositiveEffects, int maxGroupSize, int minGroupSize, int requiredLevel, int cooldown, @Nullable ResourceLocation dungeonBackgroundId, ResourceLocation dungeonStructurePoolId) {
         this.dungeonTypeId = dungeonTypeId;
         this.blockIdEntityMap = blockIdEntityMap;
         this.blockIdEntitySpawnChance = blockIdEntitySpawnChance;
@@ -106,12 +106,12 @@ public class Dungeon {
         return this.dungeonTypeId;
     }
 
-    public Identifier getStructurePoolId() {
+    public ResourceLocation getStructurePoolId() {
         return this.dungeonStructurePoolId;
     }
 
     @Nullable
-    public Identifier getBackgroundId() {
+    public ResourceLocation getBackgroundId() {
         return this.dungeonBackgroundId;
     }
 
@@ -192,7 +192,7 @@ public class Dungeon {
     }
 
     @Nullable
-    public NbtCompound getBossNbtCompound() {
+    public CompoundTag getBossNbtCompound() {
         return this.bossNbtCompound;
     }
 

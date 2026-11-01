@@ -21,10 +21,10 @@ import net.dungeonz.item.screen.DungeonCompassScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 public class DungeonClientPacket {
@@ -44,13 +44,13 @@ public class DungeonClientPacket {
             String difficulty = payload.difficulty();
 
             context.client().execute(() -> {
-                if (context.client().world.getBlockEntity(dungeonPortalPos) != null && context.client().world.getBlockEntity(dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
+                if (context.client().level.getBlockEntity(dungeonPortalPos) != null && context.client().level.getBlockEntity(dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
                     dungeonPortalEntity.setDifficulty(difficulty);
 
-                    if (context.client().currentScreen instanceof DungeonPortalScreen dungeonPortalScreen) {
-                        dungeonPortalScreen.difficultyButton.setText(Text.translatable("dungeonz.difficulty." + difficulty));
+                    if (context.client().screen instanceof DungeonPortalScreen dungeonPortalScreen) {
+                        dungeonPortalScreen.difficultyButton.setText(Component.translatable("dungeonz.difficulty." + difficulty));
                     }
-                    if (context.client().player.currentScreenHandler instanceof DungeonPortalScreenHandler dungeonPortalScreenHandler) {
+                    if (context.client().player.containerMenu instanceof DungeonPortalScreenHandler dungeonPortalScreenHandler) {
                         dungeonPortalScreenHandler.getDungeonPortalEntity().setDifficulty(difficulty);
                     }
                 }
@@ -63,13 +63,13 @@ public class DungeonClientPacket {
             String unlockItemId = payload.unlockItem();
 
             context.client().execute(() -> {
-                if (context.client().world.getBlockEntity(portalOrGatePos) != null) {
-                    if (context.client().world.getBlockEntity(portalOrGatePos) instanceof DungeonPortalEntity dungeonPortalEntity) {
+                if (context.client().level.getBlockEntity(portalOrGatePos) != null) {
+                    if (context.client().level.getBlockEntity(portalOrGatePos) instanceof DungeonPortalEntity dungeonPortalEntity) {
                         dungeonPortalEntity.setDungeonType(dungeonTypeOrBlockId);
                         dungeonPortalEntity.setDifficulty(difficultyOrParticleId);
                         context.client().setScreen(new DungeonPortalOpScreen(portalOrGatePos));
-                    } else if (context.client().world.getBlockEntity(portalOrGatePos) instanceof DungeonGateEntity dungeonGateEntity) {
-                        dungeonGateEntity.setBlockId(Identifier.of(dungeonTypeOrBlockId));
+                    } else if (context.client().level.getBlockEntity(portalOrGatePos) instanceof DungeonGateEntity dungeonGateEntity) {
+                        dungeonGateEntity.setBlockId(ResourceLocation.parse(dungeonTypeOrBlockId));
                         dungeonGateEntity.setParticleEffectId(difficultyOrParticleId);
                         dungeonGateEntity.setUnlockItemId(unlockItemId);
                         context.client().setScreen(new DungeonGateOpScreen(portalOrGatePos));
@@ -95,8 +95,8 @@ public class DungeonClientPacket {
                 Iterator<BlockPos> iterator = dungeonGatesPosList.iterator();
                 while (iterator.hasNext()) {
                     BlockPos pos = iterator.next();
-                    if (context.client().world.getBlockEntity(pos) != null && context.client().world.getBlockEntity(pos) instanceof DungeonGateEntity dungeonGateEntity) {
-                        dungeonGateEntity.setBlockId(Identifier.of(blockId));
+                    if (context.client().level.getBlockEntity(pos) != null && context.client().level.getBlockEntity(pos) instanceof DungeonGateEntity dungeonGateEntity) {
+                        dungeonGateEntity.setBlockId(ResourceLocation.parse(blockId));
                         dungeonGateEntity.setParticleEffectId(particleId);
                         dungeonGateEntity.setUnlockItemId(unlockItemId);
                     }
@@ -106,33 +106,33 @@ public class DungeonClientPacket {
         ClientPlayNetworking.registerGlobalReceiver(DungeonTeleportCountdownPacket.PACKET_ID, (payload, context) -> {
             int dungeonTeleportCountdown = payload.countdownTicks();
             context.client().execute(() -> {
-                ((InGameHudAccess) context.client().inGameHud).setDungeonCountdownTicks(dungeonTeleportCountdown);
+                ((InGameHudAccess) context.client().gui).setDungeonCountdownTicks(dungeonTeleportCountdown);
                 context.player().playSound(SoundInit.DUNGEON_COUNTDOWN_EVENT, 1.0f, 1.0f);
             });
         });
     }
 
-    public static void writeC2SChangeDifficultyPacket(MinecraftClient client, BlockPos portalBlockPos) {
+    public static void writeC2SChangeDifficultyPacket(Minecraft client, BlockPos portalBlockPos) {
         ClientPlayNetworking.send(new DungeonDifficultyPacket(portalBlockPos));
     }
 
-    public static void writeC2SChangePrivateGroupPacket(MinecraftClient client, BlockPos portalBlockPos, boolean privateGroup) {
+    public static void writeC2SChangePrivateGroupPacket(Minecraft client, BlockPos portalBlockPos, boolean privateGroup) {
         ClientPlayNetworking.send(new DungeonGroupPacket(portalBlockPos, privateGroup));
     }
 
-    public static void writeC2SDungeonTeleportPacket(MinecraftClient client, BlockPos portalBlockPos, @Nullable UUID requiredMinGroupUuid) {
+    public static void writeC2SDungeonTeleportPacket(Minecraft client, BlockPos portalBlockPos, @Nullable UUID requiredMinGroupUuid) {
         ClientPlayNetworking.send(new DungeonTeleportPacket(portalBlockPos, requiredMinGroupUuid != null, requiredMinGroupUuid));
     }
 
-    public static void writeC2SSetDungeonTypePacket(MinecraftClient client, String dungeonType, String defaultDifficulty, BlockPos portalBlockPos) {
+    public static void writeC2SSetDungeonTypePacket(Minecraft client, String dungeonType, String defaultDifficulty, BlockPos portalBlockPos) {
         ClientPlayNetworking.send(new DungeonTypePacket(portalBlockPos, dungeonType, defaultDifficulty));
     }
 
-    public static void writeC2SSetGateBlockPacket(MinecraftClient client, String blockId, String particleId, String unlockItemId, BlockPos portalBlockPos) {
+    public static void writeC2SSetGateBlockPacket(Minecraft client, String blockId, String particleId, String unlockItemId, BlockPos portalBlockPos) {
         ClientPlayNetworking.send(new DungeonGatePacket(portalBlockPos, blockId, particleId, unlockItemId));
     }
 
-    public static void writeC2SSetDungeonCompassPacket(MinecraftClient client, String dungeonType) {
+    public static void writeC2SSetDungeonCompassPacket(Minecraft client, String dungeonType) {
         ClientPlayNetworking.send(new DungeonCompassPacket(dungeonType));
     }
 }

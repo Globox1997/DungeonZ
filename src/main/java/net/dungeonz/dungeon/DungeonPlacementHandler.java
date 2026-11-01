@@ -11,40 +11,50 @@ import net.dungeonz.init.BlockInit;
 import net.dungeonz.init.TagInit;
 import net.dungeonz.util.InventoryHelper;
 import net.dungeonz.util.PropertyUtil;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.LandingBlock;
-import net.minecraft.entity.*;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ChunkTicketType;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.property.Properties;
-import net.minecraft.structure.PoolStructurePiece;
-import net.minecraft.structure.StructurePiece;
-import net.minecraft.structure.StructurePiecesCollector;
-import net.minecraft.structure.StructureTemplateManager;
-import net.minecraft.structure.pool.StructurePool;
-import net.minecraft.structure.pool.StructurePoolBasedGenerator;
-import net.minecraft.structure.pool.alias.StructurePoolAliasLookup;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.*;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.TeleportTarget;
-import net.minecraft.world.gen.StructureAccessor;
-import net.minecraft.world.gen.chunk.ChunkGenerator;
-import net.minecraft.world.gen.structure.JigsawStructure;
-import net.minecraft.world.gen.structure.Structure;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Fallable;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
+import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.rpgdifficulty.api.MobStrengthener;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,52 +63,52 @@ import java.util.Map.Entry;
 
 public class DungeonPlacementHandler {
 
-    public static TeleportTarget enter(ServerPlayerEntity serverPlayerEntity, ServerWorld dungeonWorld, ServerWorld oldWorld, DungeonPortalEntity portalEntity, BlockPos portalPos, String difficulty,
+    public static DimensionTransition enter(ServerPlayer serverPlayerEntity, ServerLevel dungeonWorld, ServerLevel oldWorld, DungeonPortalEntity portalEntity, BlockPos portalPos, String difficulty,
                                        boolean positiveEffects) {
-        BlockPos playerBlockPos = serverPlayerEntity.getBlockPos().mutableCopy();
+        BlockPos playerBlockPos = serverPlayerEntity.blockPosition().mutable();
 
-        if (oldWorld.getBlockState(playerBlockPos).isOf(BlockInit.DUNGEON_PORTAL) || oldWorld.getBlockState(playerBlockPos.down()).isOf(BlockInit.DUNGEON_PORTAL)) {
-            if (oldWorld.getBlockState(playerBlockPos).isOf(BlockInit.DUNGEON_PORTAL)) {
-                playerBlockPos = playerBlockPos.up();
+        if (oldWorld.getBlockState(playerBlockPos).is(BlockInit.DUNGEON_PORTAL) || oldWorld.getBlockState(playerBlockPos.below()).is(BlockInit.DUNGEON_PORTAL)) {
+            if (oldWorld.getBlockState(playerBlockPos).is(BlockInit.DUNGEON_PORTAL)) {
+                playerBlockPos = playerBlockPos.above();
             }
             for (int i = 0; i < 4; i++) {
-                if (oldWorld.getBlockState(playerBlockPos.offset(Direction.fromHorizontal(i), 1).up(0)).isAir()
-                        && oldWorld.getBlockState(playerBlockPos.offset(Direction.fromHorizontal(i), 1).up(1)).isAir()) {
-                    playerBlockPos = playerBlockPos.offset(Direction.fromHorizontal(i), 1);
+                if (oldWorld.getBlockState(playerBlockPos.relative(Direction.from2DDataValue(i), 1).above(0)).isAir()
+                        && oldWorld.getBlockState(playerBlockPos.relative(Direction.from2DDataValue(i), 1).above(1)).isAir()) {
+                    playerBlockPos = playerBlockPos.relative(Direction.from2DDataValue(i), 1);
                     break;
                 }
                 if (i == 3) {
-                    Vec3d vec3d = serverPlayerEntity.getRespawnTarget(true, TeleportTarget.NO_OP).pos();
-                    playerBlockPos = BlockPos.ofFloored(vec3d.getX(), vec3d.getY(), vec3d.getZ());
+                    Vec3 vec3d = serverPlayerEntity.findRespawnPositionAndUseSpawnBlock(true, DimensionTransition.DO_NOTHING).pos();
+                    playerBlockPos = BlockPos.containing(vec3d.x(), vec3d.y(), vec3d.z());
                 }
             }
         }
         ((ServerPlayerAccess) serverPlayerEntity).setDungeonInfo(oldWorld, portalPos, playerBlockPos);
         if (!positiveEffects) {
-            serverPlayerEntity.clearStatusEffects();
+            serverPlayerEntity.removeAllEffects();
         }
 
-        portalEntity.joinDungeon(serverPlayerEntity.getUuid());
+        portalEntity.joinDungeon(serverPlayerEntity.getUUID());
 
-        return new TeleportTarget(dungeonWorld, Vec3d.of(new BlockPos(0, 0, 0).add(portalPos.getX() * 16, 100, portalPos.getZ() * 16)).add(0.5, 0, 0.5), Vec3d.ZERO, 0, 0, TeleportTarget.NO_OP);
+        return new DimensionTransition(dungeonWorld, Vec3.atLowerCornerOf(new BlockPos(0, 0, 0).offset(portalPos.getX() * 16, 100, portalPos.getZ() * 16)).add(0.5, 0, 0.5), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING);
     }
 
-    public static TeleportTarget leave(ServerPlayerEntity serverPlayerEntity, ServerWorld serverWorld) {
+    public static DimensionTransition leave(ServerPlayer serverPlayerEntity, ServerLevel serverWorld) {
         if (serverWorld.getBlockEntity(((ServerPlayerAccess) serverPlayerEntity).getDungeonPortalBlockPos()) != null) {
-            ((DungeonPortalEntity) serverWorld.getBlockEntity(((ServerPlayerAccess) serverPlayerEntity).getDungeonPortalBlockPos())).leaveDungeon(serverPlayerEntity.getUuid());
+            ((DungeonPortalEntity) serverWorld.getBlockEntity(((ServerPlayerAccess) serverPlayerEntity).getDungeonPortalBlockPos())).leaveDungeon(serverPlayerEntity.getUUID());
         }
-        return new TeleportTarget(serverWorld, Vec3d.of(((ServerPlayerAccess) serverPlayerEntity).getDungeonSpawnBlockPos()).add(0.5, 0, 0.5), Vec3d.ZERO, serverWorld.random.nextFloat() * 360F, 0,
-                TeleportTarget.NO_OP);
+        return new DimensionTransition(serverWorld, Vec3.atLowerCornerOf(((ServerPlayerAccess) serverPlayerEntity).getDungeonSpawnBlockPos()).add(0.5, 0, 0.5), Vec3.ZERO, serverWorld.random.nextFloat() * 360F, 0,
+                DimensionTransition.DO_NOTHING);
     }
 
-    public static boolean generateDungeonStructure(ServerWorld world, BlockPos pos, DungeonPortalEntity portalEntity) {
+    public static boolean generateDungeonStructure(ServerLevel world, BlockPos pos, DungeonPortalEntity portalEntity) {
         Dungeon dungeon = portalEntity.getDungeon();
         if (dungeon == null) {
             return false;
         }
-        Registry<StructurePool> registry = world.getRegistryManager().get(RegistryKeys.TEMPLATE_POOL);
+        Registry<StructureTemplatePool> registry = world.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL);
 
-        Optional<RegistryEntry.Reference<StructurePool>> registryEntry = registry.getEntry(RegistryKey.of(RegistryKeys.TEMPLATE_POOL, dungeon.getStructurePoolId()));
+        Optional<Holder.Reference<StructureTemplatePool>> registryEntry = registry.getHolder(ResourceKey.create(Registries.TEMPLATE_POOL, dungeon.getStructurePoolId()));
         if (registryEntry.isEmpty()) {
             DungeonzMain.LOGGER.error("Dungeon {} has an unknown structure pool {}", dungeon.getDungeonTypeId(), dungeon.getStructurePoolId());
             return false;
@@ -115,17 +125,17 @@ public class DungeonPlacementHandler {
         return false;
     }
 
-    private static boolean generate(ServerWorld world, DungeonPortalEntity portalEntity, Dungeon dungeon, RegistryEntry<StructurePool> structurePool, Identifier id, int size, BlockPos pos,
+    private static boolean generate(ServerLevel world, DungeonPortalEntity portalEntity, Dungeon dungeon, Holder<StructureTemplatePool> structurePool, ResourceLocation id, int size, BlockPos pos,
                                     boolean keepJigsaws) {
-        ChunkGenerator chunkGenerator = world.getChunkManager().getChunkGenerator();
-        StructureTemplateManager structureTemplateManager = world.getStructureTemplateManager();
-        StructureAccessor structureAccessor = world.getStructureAccessor();
-        Random random = world.getRandom();
-        Structure.Context context = new Structure.Context(world.getRegistryManager(), chunkGenerator, chunkGenerator.getBiomeSource(), world.getChunkManager().getNoiseConfig(),
+        ChunkGenerator chunkGenerator = world.getChunkSource().getGenerator();
+        StructureTemplateManager structureTemplateManager = world.getStructureManager();
+        StructureManager structureAccessor = world.structureManager();
+        RandomSource random = world.getRandom();
+        Structure.GenerationContext context = new Structure.GenerationContext(world.registryAccess(), chunkGenerator, chunkGenerator.getBiomeSource(), world.getChunkSource().randomState(),
                 structureTemplateManager, world.getSeed(), new ChunkPos(pos), world, registryEntry -> true);
 
-        Optional<Structure.StructurePosition> optional = StructurePoolBasedGenerator.generate(context, structurePool, Optional.of(id), size, pos, false, Optional.empty(), 512,
-                StructurePoolAliasLookup.EMPTY, JigsawStructure.DEFAULT_DIMENSION_PADDING, JigsawStructure.DEFAULT_LIQUID_SETTINGS);
+        Optional<Structure.GenerationStub> optional = JigsawPlacement.addPieces(context, structurePool, Optional.of(id), size, pos, false, Optional.empty(), 512,
+                PoolAliasLookup.EMPTY, JigsawStructure.DEFAULT_DIMENSION_PADDING, JigsawStructure.DEFAULT_LIQUID_SETTINGS);
         if (optional.isPresent()) {
             HashMap<Integer, ArrayList<BlockPos>> blockIdPosMap = new HashMap<Integer, ArrayList<BlockPos>>();
             ArrayList<BlockPos> chestPosList = new ArrayList<BlockPos>();
@@ -134,25 +144,25 @@ public class DungeonPlacementHandler {
             Map<BlockPos, Integer> movingBlockMap = new HashMap<>();
             Map<BlockPos, DungeonPortalEntity.Powered> poweredBlockMap = new HashMap<>();
             HashMap<BlockPos, Integer> spawnerPosEntityIdMap = new HashMap<BlockPos, Integer>();
-            Block exitBlock = Registries.BLOCK.get(dungeon.getExitBlockId());
-            Block bossLootBlock = Registries.BLOCK.get(dungeon.getBossLootBlockId());
+            Block exitBlock = BuiltInRegistries.BLOCK.byId(dungeon.getExitBlockId());
+            Block bossLootBlock = BuiltInRegistries.BLOCK.byId(dungeon.getBossLootBlockId());
 
-            StructurePiecesCollector structurePiecesCollector = optional.get().generate();
-            for (StructurePiece structurePiece : structurePiecesCollector.toList().pieces()) {
-                if (!(structurePiece instanceof PoolStructurePiece poolStructurePiece)) {
+            StructurePiecesBuilder structurePiecesCollector = optional.get().getPiecesBuilder();
+            for (StructurePiece structurePiece : structurePiecesCollector.build().pieces()) {
+                if (!(structurePiece instanceof PoolElementStructurePiece poolStructurePiece)) {
                     continue;
                 }
-                poolStructurePiece.generate(world, structureAccessor, chunkGenerator, random, BlockBox.infinite(), pos, keepJigsaws);
+                poolStructurePiece.place(world, structureAccessor, chunkGenerator, random, BoundingBox.infinite(), pos, keepJigsaws);
 
-                portalEntity.addDungeonEdge(poolStructurePiece.getBoundingBox().getMinX(), poolStructurePiece.getBoundingBox().getMinY(), poolStructurePiece.getBoundingBox().getMinZ());
-                portalEntity.addDungeonEdge(poolStructurePiece.getBoundingBox().getMaxX(), poolStructurePiece.getBoundingBox().getMaxY(), poolStructurePiece.getBoundingBox().getMaxZ());
-                for (int i = poolStructurePiece.getBoundingBox().getMinX(); i <= poolStructurePiece.getBoundingBox().getMaxX(); i++) {
-                    for (int u = poolStructurePiece.getBoundingBox().getMinY(); u <= poolStructurePiece.getBoundingBox().getMaxY(); u++) {
-                        for (int o = poolStructurePiece.getBoundingBox().getMinZ(); o <= poolStructurePiece.getBoundingBox().getMaxZ(); o++) {
+                portalEntity.addDungeonEdge(poolStructurePiece.getBoundingBox().minX(), poolStructurePiece.getBoundingBox().minY(), poolStructurePiece.getBoundingBox().minZ());
+                portalEntity.addDungeonEdge(poolStructurePiece.getBoundingBox().maxX(), poolStructurePiece.getBoundingBox().maxY(), poolStructurePiece.getBoundingBox().maxZ());
+                for (int i = poolStructurePiece.getBoundingBox().minX(); i <= poolStructurePiece.getBoundingBox().maxX(); i++) {
+                    for (int u = poolStructurePiece.getBoundingBox().minY(); u <= poolStructurePiece.getBoundingBox().maxY(); u++) {
+                        for (int o = poolStructurePiece.getBoundingBox().minZ(); o <= poolStructurePiece.getBoundingBox().maxZ(); o++) {
                             BlockPos checkPos = new BlockPos(i, u, o);
                             BlockState state = world.getBlockState(checkPos);
                             if (!state.isAir()) {
-                                int blockId = Registries.BLOCK.getRawId(state.getBlock());
+                                int blockId = BuiltInRegistries.BLOCK.getId(state.getBlock());
                                 if (dungeon.containsBlockId(blockId)) {
                                     if (!blockIdPosMap.containsKey(blockId)) {
                                         ArrayList<BlockPos> newList = new ArrayList<BlockPos>();
@@ -163,28 +173,28 @@ public class DungeonPlacementHandler {
                                     }
                                 } else if (dungeon.getBossBlockId() == blockId) {
                                     portalEntity.setBossBlockPos(checkPos);
-                                } else if (state.isOf(Blocks.CHEST) || state.isOf(Blocks.BARREL) || state.isOf(Blocks.TRAPPED_CHEST)) {
+                                } else if (state.is(Blocks.CHEST) || state.is(Blocks.BARREL) || state.is(Blocks.TRAPPED_CHEST)) {
                                     chestPosList.add(checkPos);
-                                } else if (state.isOf(exitBlock)) {
+                                } else if (state.is(exitBlock)) {
                                     exitPosList.add(checkPos);
-                                } else if (state.isOf(bossLootBlock)) {
+                                } else if (state.is(bossLootBlock)) {
                                     portalEntity.setBossLootBlockPos(checkPos);
-                                } else if (state.isOf(BlockInit.DUNGEON_SPAWNER)) {
+                                } else if (state.is(BlockInit.DUNGEON_SPAWNER)) {
                                     spawnerPosEntityIdMap.put(checkPos, ((DungeonSpawnerEntity) world.getBlockEntity(checkPos)).getLogic().getEntityId());
-                                } else if (state.isOf(BlockInit.DUNGEON_GATE)) {
+                                } else if (state.is(BlockInit.DUNGEON_GATE)) {
                                     gatePosList.add(checkPos);
                                     if (world.getBlockEntity(checkPos) != null && ((DungeonGateEntity) world.getBlockEntity(checkPos)).getUnlockItem() == null) {
                                         DungeonGateEntity dungeonGateEntity = (DungeonGateEntity) world.getBlockEntity(checkPos);
-                                        dungeonGateEntity.addDungeonEdge(poolStructurePiece.getBoundingBox().getMinX(), poolStructurePiece.getBoundingBox().getMinY(),
-                                                poolStructurePiece.getBoundingBox().getMinZ());
-                                        dungeonGateEntity.addDungeonEdge(poolStructurePiece.getBoundingBox().getMaxX(), poolStructurePiece.getBoundingBox().getMaxY(),
-                                                poolStructurePiece.getBoundingBox().getMaxZ());
-                                        dungeonGateEntity.markDirty();
+                                        dungeonGateEntity.addDungeonEdge(poolStructurePiece.getBoundingBox().minX(), poolStructurePiece.getBoundingBox().minY(),
+                                                poolStructurePiece.getBoundingBox().minZ());
+                                        dungeonGateEntity.addDungeonEdge(poolStructurePiece.getBoundingBox().maxX(), poolStructurePiece.getBoundingBox().maxY(),
+                                                poolStructurePiece.getBoundingBox().maxZ());
+                                        dungeonGateEntity.setChanged();
                                     }
-                                } else if (state.getBlock() instanceof LandingBlock) {
+                                } else if (state.getBlock() instanceof Fallable) {
                                     movingBlockMap.put(checkPos, blockId);
-                                } else if (state.contains(Properties.POWERED) && !state.isOf(Blocks.OBSERVER)) {
-                                    poweredBlockMap.put(checkPos, new DungeonPortalEntity.Powered(blockId, state.get(Properties.POWERED), PropertyUtil.getHorizontalFacing(state), PropertyUtil.getBlockFacing(state)));
+                                } else if (state.hasProperty(BlockStateProperties.POWERED) && !state.is(Blocks.OBSERVER)) {
+                                    poweredBlockMap.put(checkPos, new DungeonPortalEntity.Powered(blockId, state.getValue(BlockStateProperties.POWERED), PropertyUtil.getHorizontalFacing(state), PropertyUtil.getBlockFacing(state)));
                                 }
                             }
                         }
@@ -198,13 +208,13 @@ public class DungeonPlacementHandler {
             portalEntity.setBlockMap(blockIdPosMap);
             portalEntity.setSpawnerPosEntityIdMap(spawnerPosEntityIdMap);
             portalEntity.setGatePosList(gatePosList);
-            portalEntity.markDirty();
+            portalEntity.setChanged();
             return true;
         }
         return false;
     }
 
-    public static void prepareDungeon(ServerWorld dungeonWorld, DungeonPortalEntity portalEntity) {
+    public static void prepareDungeon(ServerLevel dungeonWorld, DungeonPortalEntity portalEntity) {
         List<ChunkPos> chunkPosList = new ArrayList<>();
         for (int i = 0; i < portalEntity.getDungeonEdgeList().size() / 6; i++) {
             int x1 = portalEntity.getDungeonEdgeList().get(6 * i);
@@ -213,10 +223,10 @@ public class DungeonPlacementHandler {
             int x2 = portalEntity.getDungeonEdgeList().get(3 + 6 * i);
             int z2 = portalEntity.getDungeonEdgeList().get(5 + 6 * i);
 
-            int minChunkX = ChunkSectionPos.getSectionCoord(Math.min(x1, x2));
-            int maxChunkX = ChunkSectionPos.getSectionCoord(Math.max(x1, x2));
-            int minChunkZ = ChunkSectionPos.getSectionCoord(Math.min(z1, z2));
-            int maxChunkZ = ChunkSectionPos.getSectionCoord(Math.max(z1, z2));
+            int minChunkX = SectionPos.blockToSectionCoord(Math.min(x1, x2));
+            int maxChunkX = SectionPos.blockToSectionCoord(Math.max(x1, x2));
+            int minChunkZ = SectionPos.blockToSectionCoord(Math.min(z1, z2));
+            int maxChunkZ = SectionPos.blockToSectionCoord(Math.max(z1, z2));
             for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
                 for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
                     ChunkPos chunkPos = new ChunkPos(chunkX, chunkZ);
@@ -227,11 +237,11 @@ public class DungeonPlacementHandler {
             }
         }
         for (ChunkPos chunkPos : chunkPosList) {
-            dungeonWorld.getChunkManager().addTicket(ChunkTicketType.PORTAL, chunkPos, 1, chunkPos.getStartPos());
+            dungeonWorld.getChunkSource().addRegionTicket(TicketType.PORTAL, chunkPos, 1, chunkPos.getWorldPosition());
         }
     }
 
-    public static void refreshDungeon(MinecraftServer server, ServerWorld world, DungeonPortalEntity portalEntity, Dungeon dungeon, String difficulty) {
+    public static void refreshDungeon(MinecraftServer server, ServerLevel world, DungeonPortalEntity portalEntity, Dungeon dungeon, String difficulty) {
 
         // Could be tested with create = true
         // world.getChunkManager().threadedAnvilChunkStorage.getChunk(holder, requiredStatus).thenApply(either -> {
@@ -253,13 +263,13 @@ public class DungeonPlacementHandler {
 
         // Refresh mobs
         for (int u = 0; u < portalEntity.getDungeonEdgeList().size() / 6; u++) {
-            List<Entity> entities = world.getOtherEntities(null,
-                    new Box(portalEntity.getDungeonEdgeList().get(6 * u), portalEntity.getDungeonEdgeList().get(1 + 6 * u), portalEntity.getDungeonEdgeList().get(2 + 6 * u),
+            List<Entity> entities = world.getEntities(null,
+                    new AABB(portalEntity.getDungeonEdgeList().get(6 * u), portalEntity.getDungeonEdgeList().get(1 + 6 * u), portalEntity.getDungeonEdgeList().get(2 + 6 * u),
                             portalEntity.getDungeonEdgeList().get(3 + 6 * u), portalEntity.getDungeonEdgeList().get(4 + 6 * u), portalEntity.getDungeonEdgeList().get(5 + 6 * u)));
 
             for (Entity entity : entities) {
-                if (!(entity instanceof ServerPlayerEntity)
-                        && (entity instanceof LivingEntity || entity instanceof ItemEntity || entity instanceof ProjectileEntity)) {
+                if (!(entity instanceof ServerPlayer)
+                        && (entity instanceof LivingEntity || entity instanceof ItemEntity || entity instanceof Projectile)) {
                     entity.discard();
                 }
             }
@@ -276,20 +286,20 @@ public class DungeonPlacementHandler {
                     if (replacementBlockId == 0) {
                         world.removeBlock(entry.getValue().get(i), false);
                     } else {
-                        world.setBlockState(entry.getValue().get(i), Registries.BLOCK.get(replacementBlockId).getDefaultState(), 3);
+                        world.setBlock(entry.getValue().get(i), BuiltInRegistries.BLOCK.byId(replacementBlockId).defaultBlockState(), 3);
                     }
                 }
                 if (!entityTypes.isEmpty() && world.getRandom().nextFloat() < spawnChance) {
-                    MobEntity mobEntity = createMob(world, entityTypes.get(world.getRandom().nextInt(entityTypes.size())), null);
+                    Mob mobEntity = createMob(world, entityTypes.get(world.getRandom().nextInt(entityTypes.size())), null);
                     if (mobEntity == null) {
                         continue;
                     }
                     // hopefully initialize doesn't lead to problems
-                    mobEntity.initialize(world, world.getLocalDifficulty(entry.getValue().get(i)), SpawnReason.STRUCTURE, null);
-                    mobEntity.setPersistent();
+                    mobEntity.finalizeSpawn(world, world.getCurrentDifficultyAt(entry.getValue().get(i)), MobSpawnType.STRUCTURE, null);
+                    mobEntity.setPersistenceRequired();
                     strengthenMob(mobEntity, dungeon, difficulty, false);
-                    mobEntity.refreshPositionAndAngles(entry.getValue().get(i), 360f * world.getRandom().nextFloat(), 0.0f);
-                    world.spawnEntity(mobEntity);
+                    mobEntity.moveTo(entry.getValue().get(i), 360f * world.getRandom().nextFloat(), 0.0f);
+                    world.addFreshEntity(mobEntity);
                 }
             }
         }
@@ -300,17 +310,17 @@ public class DungeonPlacementHandler {
             if (bossReplacementBlockId == 0) {
                 world.removeBlock(portalEntity.getBossBlockPos(), false);
             } else {
-                world.setBlockState(portalEntity.getBossBlockPos(), Registries.BLOCK.get(bossReplacementBlockId).getDefaultState(), 3);
+                world.setBlock(portalEntity.getBossBlockPos(), BuiltInRegistries.BLOCK.byId(bossReplacementBlockId).defaultBlockState(), 3);
             }
         }
-        MobEntity bossEntity = createMob(world, dungeon.getBossEntityType(), dungeon.getBossNbtCompound());
+        Mob bossEntity = createMob(world, dungeon.getBossEntityType(), dungeon.getBossNbtCompound());
         if (bossEntity != null) {
-            bossEntity.initialize(world, world.getLocalDifficulty(portalEntity.getBossBlockPos()), SpawnReason.STRUCTURE, null);
-            bossEntity.setPersistent();
-            ((BossEntityAccess) bossEntity).setBoss(portalEntity.getPos(), portalEntity.getWorld().getRegistryKey().getValue().toString());
+            bossEntity.finalizeSpawn(world, world.getCurrentDifficultyAt(portalEntity.getBossBlockPos()), MobSpawnType.STRUCTURE, null);
+            bossEntity.setPersistenceRequired();
+            ((BossEntityAccess) bossEntity).setBoss(portalEntity.getBlockPos(), portalEntity.getLevel().dimension().location().toString());
             strengthenMob(bossEntity, dungeon, difficulty, true);
-            bossEntity.refreshPositionAndAngles(portalEntity.getBossBlockPos(), 360f * world.getRandom().nextFloat(), 0.0f);
-            world.spawnEntity(bossEntity);
+            bossEntity.moveTo(portalEntity.getBossBlockPos(), 360f * world.getRandom().nextFloat(), 0.0f);
+            world.addFreshEntity(bossEntity);
         } else {
             DungeonzMain.LOGGER.error("Failed to spawn the boss of dungeon {}", dungeon.getDungeonTypeId());
         }
@@ -326,121 +336,121 @@ public class DungeonPlacementHandler {
         }
         // Refresh exit
         for (int i = 0; i < portalEntity.getExitPosList().size(); i++) {
-            world.setBlockState(portalEntity.getExitPosList().get(i),
+            world.setBlock(portalEntity.getExitPosList().get(i),
                     dungeon.getBlockIdBlockReplacementMap().containsKey(dungeon.getExitBlockId()) && dungeon.getBlockIdBlockReplacementMap().get(dungeon.getExitBlockId()) != -1
-                            ? Registries.BLOCK.get(dungeon.getBlockIdBlockReplacementMap().get(dungeon.getExitBlockId())).getDefaultState()
-                            : Registries.BLOCK.get(dungeon.getExitBlockId()).getDefaultState(),
+                            ? BuiltInRegistries.BLOCK.byId(dungeon.getBlockIdBlockReplacementMap().get(dungeon.getExitBlockId())).defaultBlockState()
+                            : BuiltInRegistries.BLOCK.byId(dungeon.getExitBlockId()).defaultBlockState(),
                     3);
         } // Refresh gates
         for (int i = 0; i < portalEntity.getGatePosList().size(); i++) {
             BlockState gateState = world.getBlockState(portalEntity.getGatePosList().get(i));
-            if (gateState.isOf(BlockInit.DUNGEON_GATE)) {
-                world.setBlockState(portalEntity.getGatePosList().get(i), gateState.with(DungeonGateBlock.ENABLED, true));
+            if (gateState.is(BlockInit.DUNGEON_GATE)) {
+                world.setBlockAndUpdate(portalEntity.getGatePosList().get(i), gateState.setValue(DungeonGateBlock.ENABLED, true));
             }
         }
         // Refresh boss loot
         if (dungeon.getBossLootBlockId() != -1) {
             int bossLootReplacementBlockId = dungeon.getBlockIdBlockReplacementMap().getOrDefault(dungeon.getBossLootBlockId(), -1);
-            world.setBlockState(portalEntity.getBossLootBlockPos(),
-                    bossLootReplacementBlockId != -1 ? Registries.BLOCK.get(bossLootReplacementBlockId).getDefaultState() : Registries.BLOCK.get(dungeon.getBossLootBlockId()).getDefaultState(), 3);
+            world.setBlock(portalEntity.getBossLootBlockPos(),
+                    bossLootReplacementBlockId != -1 ? BuiltInRegistries.BLOCK.byId(bossLootReplacementBlockId).defaultBlockState() : BuiltInRegistries.BLOCK.byId(dungeon.getBossLootBlockId()).defaultBlockState(), 3);
         }
         // Refresh spawner
         for (Entry<BlockPos, Integer> entry : portalEntity.getSpawnerPosEntityIdMap().entrySet()) {
-            world.setBlockState(entry.getKey(), BlockInit.DUNGEON_SPAWNER.getDefaultState(), 3);
+            world.setBlock(entry.getKey(), BlockInit.DUNGEON_SPAWNER.defaultBlockState(), 3);
             if (world.getBlockEntity(entry.getKey()) instanceof DungeonSpawnerEntity dungeonSpawnerEntity) {
-                dungeonSpawnerEntity.getLogic().setDungeonInfo(dungeon, difficulty, dungeon.getSpawnerEntityIdMap().getOrDefault(entry.getValue(), 0), Registries.ENTITY_TYPE.get(entry.getValue()));
-                dungeonSpawnerEntity.markDirty();
+                dungeonSpawnerEntity.getLogic().setDungeonInfo(dungeon, difficulty, dungeon.getSpawnerEntityIdMap().getOrDefault(entry.getValue(), 0), BuiltInRegistries.ENTITY_TYPE.byId(entry.getValue()));
+                dungeonSpawnerEntity.setChanged();
             }
         }
         // Refresh blocks
         for (Entry<BlockPos, Integer> entry : portalEntity.getReplaceBlockIdMap().entrySet()) {
-            world.setBlockState(entry.getKey(), Registries.BLOCK.get(entry.getValue()).getDefaultState(), 3);
+            world.setBlock(entry.getKey(), BuiltInRegistries.BLOCK.byId(entry.getValue()).defaultBlockState(), 3);
         }
         // Refresh powered blocks
         for (Entry<BlockPos, DungeonPortalEntity.Powered> entry : portalEntity.getPoweredBlockMap().entrySet()) {
-            BlockState blockState = Registries.BLOCK.get(entry.getValue().getBlockId()).getDefaultState().with(Properties.POWERED, entry.getValue().getPowered());
-            boolean hasFacing = blockState.contains(Properties.HORIZONTAL_FACING);
+            BlockState blockState = BuiltInRegistries.BLOCK.byId(entry.getValue().getBlockId()).defaultBlockState().setValue(BlockStateProperties.POWERED, entry.getValue().getPowered());
+            boolean hasFacing = blockState.hasProperty(BlockStateProperties.HORIZONTAL_FACING);
             if (hasFacing) {
-                blockState = blockState.with(Properties.HORIZONTAL_FACING, Direction.fromHorizontal(entry.getValue().getFacing()));
+                blockState = blockState.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.from2DDataValue(entry.getValue().getFacing()));
             }
-            if (blockState.contains(Properties.BLOCK_FACE)) {
-                blockState = blockState.with(Properties.BLOCK_FACE, PropertyUtil.getBlockFacing(entry.getValue().getBlockFacing()));
+            if (blockState.hasProperty(BlockStateProperties.ATTACH_FACE)) {
+                blockState = blockState.setValue(BlockStateProperties.ATTACH_FACE, PropertyUtil.getBlockFacing(entry.getValue().getBlockFacing()));
             }
-            world.setBlockState(entry.getKey(), blockState, 3);
-            world.updateNeighborsAlways(entry.getKey(), world.getBlockState(entry.getKey()).getBlock());
+            world.setBlock(entry.getKey(), blockState, 3);
+            world.updateNeighborsAt(entry.getKey(), world.getBlockState(entry.getKey()).getBlock());
             if (hasFacing) {
-                world.updateNeighborsAlways(entry.getKey().offset(world.getBlockState(entry.getKey()).get(Properties.HORIZONTAL_FACING).getOpposite()), world.getBlockState(entry.getKey()).getBlock());
+                world.updateNeighborsAt(entry.getKey().relative(world.getBlockState(entry.getKey()).getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite()), world.getBlockState(entry.getKey()).getBlock());
             }
         }
         // Refresh moving blocks
         List<BlockPos> freshPlacedBlockPoses = new ArrayList<>();
         for (Entry<BlockPos, Integer> entry : portalEntity.getMovingBlockMap().entrySet()) {
-            Block block = Registries.BLOCK.get(entry.getValue());
-            if (!world.getBlockState(entry.getKey()).isOf(block)) {
+            Block block = BuiltInRegistries.BLOCK.byId(entry.getValue());
+            if (!world.getBlockState(entry.getKey()).is(block)) {
                 for (int i = 1; i < 50; i++) {
-                    BlockPos checkPos = entry.getKey().down(i);
+                    BlockPos checkPos = entry.getKey().below(i);
                     if (freshPlacedBlockPoses.contains(checkPos)) {
                         continue;
                     }
-                    if (world.getBlockState(checkPos).isOf(block)) {
+                    if (world.getBlockState(checkPos).is(block)) {
                         world.removeBlock(checkPos, false);
                         break;
                     }
                 }
-                world.setBlockState(entry.getKey(), Registries.BLOCK.get(entry.getValue()).getDefaultState(), 3);
+                world.setBlock(entry.getKey(), BuiltInRegistries.BLOCK.byId(entry.getValue()).defaultBlockState(), 3);
                 freshPlacedBlockPoses.add(entry.getKey());
             }
         }
         portalEntity.getDungeonPlayerUuids().clear();
         portalEntity.getDeadDungeonPlayerUUIDs().clear();
-        portalEntity.markDirty();
+        portalEntity.setChanged();
     }
 
     @Nullable
-    private static MobEntity createMob(ServerWorld world, EntityType<?> type, @Nullable NbtCompound nbt) {
-        MobEntity mobEntity;
+    private static Mob createMob(ServerLevel world, EntityType<?> type, @Nullable CompoundTag nbt) {
+        Mob mobEntity;
         try {
             Object entity = type.create(world);
-            if (!(entity instanceof MobEntity)) {
-                throw new IllegalStateException("Trying to spawn a non-mob: " + Registries.ENTITY_TYPE.getId(type));
+            if (!(entity instanceof Mob)) {
+                throw new IllegalStateException("Trying to spawn a non-mob: " + BuiltInRegistries.ENTITY_TYPE.getKey(type));
             }
-            mobEntity = (MobEntity) entity;
+            mobEntity = (Mob) entity;
 
         } catch (Exception exception) {
             DungeonzMain.LOGGER.warn("Failed to create mob", exception);
             return null;
         }
         if (nbt != null) {
-            NbtCompound nbtCompound = mobEntity.writeNbt(new NbtCompound());
-            nbtCompound.copyFrom(nbt);
-            mobEntity.readNbt(nbtCompound);
+            CompoundTag nbtCompound = mobEntity.saveWithoutId(new CompoundTag());
+            nbtCompound.merge(nbt);
+            mobEntity.load(nbtCompound);
         }
-        if (mobEntity.getType().isIn(TagInit.IMMUNE_TO_ZOMBIFICATION)) {
-            NbtCompound nbtCompound = mobEntity.writeNbt(new NbtCompound());
+        if (mobEntity.getType().is(TagInit.IMMUNE_TO_ZOMBIFICATION)) {
+            CompoundTag nbtCompound = mobEntity.saveWithoutId(new CompoundTag());
             nbtCompound.putBoolean("IsImmuneToZombification", true);
-            mobEntity.readNbt(nbtCompound);
+            mobEntity.load(nbtCompound);
         }
         return mobEntity;
     }
 
-    public static void strengthenMob(MobEntity mobEntity, Dungeon dungeon, String difficulty, boolean isBossEntity) {
-        double mobHealth = mobEntity.getAttributeValue(EntityAttributes.GENERIC_MAX_HEALTH);
+    public static void strengthenMob(Mob mobEntity, Dungeon dungeon, String difficulty, boolean isBossEntity) {
+        double mobHealth = mobEntity.getAttributeValue(Attributes.MAX_HEALTH);
         double mobDamage = 0.0D;
         double mobProtection = 0.0D;
         double mobSpeed = 0.0D;
 
-        boolean hasAttackDamageAttribute = mobEntity.getAttributes().hasAttribute(EntityAttributes.GENERIC_ATTACK_DAMAGE);
-        boolean hasArmorAttribute = mobEntity.getAttributes().hasAttribute(EntityAttributes.GENERIC_ARMOR);
-        boolean hasSpeedAttribute = mobEntity.getAttributes().hasAttribute(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        boolean hasAttackDamageAttribute = mobEntity.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE);
+        boolean hasArmorAttribute = mobEntity.getAttributes().hasAttribute(Attributes.ARMOR);
+        boolean hasSpeedAttribute = mobEntity.getAttributes().hasAttribute(Attributes.MOVEMENT_SPEED);
 
         if (hasAttackDamageAttribute) {
-            mobDamage = mobEntity.getAttributeValue(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+            mobDamage = mobEntity.getAttributeValue(Attributes.ATTACK_DAMAGE);
         }
         if (hasArmorAttribute) {
-            mobProtection = mobEntity.getAttributeValue(EntityAttributes.GENERIC_ARMOR);
+            mobProtection = mobEntity.getAttributeValue(Attributes.ARMOR);
         }
         if (hasSpeedAttribute) {
-            mobSpeed = mobEntity.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+            mobSpeed = mobEntity.getAttributeValue(Attributes.MOVEMENT_SPEED);
         }
 
         float healthFactor = 0.0f;
@@ -472,16 +482,16 @@ public class DungeonPlacementHandler {
         mobSpeed = Math.round(mobSpeed * 100.0D) / 100.0D;
 
         // Set Values
-        mobEntity.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(mobHealth);
+        mobEntity.getAttribute(Attributes.MAX_HEALTH).setBaseValue(mobHealth);
         mobEntity.heal(mobEntity.getMaxHealth());
         if (hasAttackDamageAttribute) {
-            mobEntity.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE).setBaseValue(mobDamage);
+            mobEntity.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(mobDamage);
         }
         if (hasArmorAttribute) {
-            mobEntity.getAttributeInstance(EntityAttributes.GENERIC_ARMOR).setBaseValue(mobProtection);
+            mobEntity.getAttribute(Attributes.ARMOR).setBaseValue(mobProtection);
         }
         if (hasSpeedAttribute) {
-            mobEntity.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED).setBaseValue(mobSpeed);
+            mobEntity.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(mobSpeed);
         }
         if (DungeonzMain.isRpgDifficultyLoaded) {
             MobStrengthener.setMobHealthMultiplier(mobEntity, healthFactor);

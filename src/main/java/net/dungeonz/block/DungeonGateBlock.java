@@ -8,136 +8,136 @@ import net.dungeonz.block.entity.DungeonGateEntity;
 import net.dungeonz.init.BlockInit;
 import net.dungeonz.init.ConfigInit;
 import net.dungeonz.network.DungeonServerPacket;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityTicker;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.entity.ai.pathing.NavigationType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.particle.ParticleUtil;
-import net.minecraft.registry.Registries;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.Hand;
-import net.minecraft.util.ItemActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.intprovider.UniformIntProvider;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ParticleUtils;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.valueproviders.UniformInt;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
-public class DungeonGateBlock extends BlockWithEntity {
+public class DungeonGateBlock extends BaseEntityBlock {
 
-    public static BooleanProperty ENABLED = Properties.ENABLED;
-    public static final MapCodec<DungeonGateBlock> CODEC = DungeonGateBlock.createCodec(DungeonGateBlock::new);
+    public static BooleanProperty ENABLED = BlockStateProperties.ENABLED;
+    public static final MapCodec<DungeonGateBlock> CODEC = DungeonGateBlock.simpleCodec(DungeonGateBlock::new);
 
-    public DungeonGateBlock(Settings settings) {
+    public DungeonGateBlock(Properties settings) {
         super(settings);
-        this.setDefaultState(this.stateManager.getDefaultState().with(ENABLED, true));
+        this.registerDefaultState(this.stateDefinition.any().setValue(ENABLED, true));
     }
 
     @Override
-    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new DungeonGateEntity(pos, state);
     }
 
     @Override
     @Nullable
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return DungeonGateBlock.validateTicker(type, BlockInit.DUNGEON_GATE_ENTITY, world.isClient() ? null : DungeonGateEntity::serverTick);
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level world, BlockState state, BlockEntityType<T> type) {
+        return DungeonGateBlock.createTickerHelper(type, BlockInit.DUNGEON_GATE_ENTITY, world.isClientSide() ? null : DungeonGateEntity::serverTick);
     }
 
     @Override
-    protected ItemActionResult onUseWithItem(ItemStack stack, BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (player.getWorld().getBlockEntity(pos) != null && player.getWorld().getBlockEntity(pos) instanceof DungeonGateEntity) {
-            DungeonGateEntity dungeonGateEntity = (DungeonGateEntity) player.getWorld().getBlockEntity(pos);
-            if (player.isCreativeLevelTwoOp()) {
-                if (!player.getStackInHand(hand).isEmpty() && player.getStackInHand(hand).getItem() instanceof BlockItem) {
-                    dungeonGateEntity.setBlockId(Registries.BLOCK.getId(((BlockItem) player.getStackInHand(hand).getItem()).getBlock()));
-                    dungeonGateEntity.markDirty();
-                } else if (player.isSneaking()) {
-                    if (!world.isClient()) {
-                        DungeonServerPacket.writeS2COpenOpScreenPacket((ServerPlayerEntity) player, null, dungeonGateEntity);
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (player.level().getBlockEntity(pos) != null && player.level().getBlockEntity(pos) instanceof DungeonGateEntity) {
+            DungeonGateEntity dungeonGateEntity = (DungeonGateEntity) player.level().getBlockEntity(pos);
+            if (player.canUseGameMasterBlocks()) {
+                if (!player.getItemInHand(hand).isEmpty() && player.getItemInHand(hand).getItem() instanceof BlockItem) {
+                    dungeonGateEntity.setBlockId(BuiltInRegistries.BLOCK.getKey(((BlockItem) player.getItemInHand(hand).getItem()).getBlock()));
+                    dungeonGateEntity.setChanged();
+                } else if (player.isShiftKeyDown()) {
+                    if (!world.isClientSide()) {
+                        DungeonServerPacket.writeS2COpenOpScreenPacket((ServerPlayer) player, null, dungeonGateEntity);
                     }
                 }
-                return ItemActionResult.success(world.isClient());
-            } else if (dungeonGateEntity.getUnlockItem() != null && player.getStackInHand(hand).isOf(dungeonGateEntity.getUnlockItem())) {
-                if (!world.isClient()) {
+                return ItemInteractionResult.sidedSuccess(world.isClientSide());
+            } else if (dungeonGateEntity.getUnlockItem() != null && player.getItemInHand(hand).is(dungeonGateEntity.getUnlockItem())) {
+                if (!world.isClientSide()) {
                     if (!player.isCreative()) {
-                        player.getStackInHand(hand).decrement(1);
+                        player.getItemInHand(hand).shrink(1);
                     }
                     dungeonGateEntity.unlockGate(pos);
                 }
-                return ItemActionResult.success(world.isClient());
+                return ItemInteractionResult.sidedSuccess(world.isClientSide());
             }
 
         }
-        return super.onUseWithItem(stack, state, world, pos, player, hand, hit);
+        return super.useItemOn(stack, state, world, pos, player, hand, hit);
     }
 
     @Override
-    public BlockRenderType getRenderType(BlockState state) {
-        return BlockRenderType.INVISIBLE;
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.INVISIBLE;
     }
 
     @Override
-    public void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+    public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(ENABLED);
     }
 
     @Override
-    public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
-        if (state.get(ENABLED) && world.getBlockEntity(pos) != null && world.getBlockEntity(pos) instanceof DungeonGateEntity
+    public void animateTick(BlockState state, Level world, BlockPos pos, RandomSource random) {
+        if (state.getValue(ENABLED) && world.getBlockEntity(pos) != null && world.getBlockEntity(pos) instanceof DungeonGateEntity
                 && ((DungeonGateEntity) world.getBlockEntity(pos)).getParticleEffect() != null) {
-            ParticleUtil.spawnParticle(world, pos, ((DungeonGateEntity) world.getBlockEntity(pos)).getParticleEffect(), UniformIntProvider.create(0, 1));
+            ParticleUtils.spawnParticlesOnBlockFaces(world, pos, ((DungeonGateEntity) world.getBlockEntity(pos)).getParticleEffect(), UniformInt.of(0, 1));
         }
     }
 
     @Override
-    public boolean isTransparent(BlockState state, BlockView world, BlockPos pos) {
-        if (!state.get(ENABLED)) {
+    public boolean propagatesSkylightDown(BlockState state, BlockGetter world, BlockPos pos) {
+        if (!state.getValue(ENABLED)) {
             return true;
         }
-        return super.isTransparent(state, world, pos);
+        return super.propagatesSkylightDown(state, world, pos);
     }
 
     @Override
-    protected boolean canPathfindThrough(BlockState state, NavigationType type) {
-        if (state.get(ENABLED)) {
+    protected boolean isPathfindable(BlockState state, PathComputationType type) {
+        if (state.getValue(ENABLED)) {
             return false;
         }
         return true;
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        if (!state.get(ENABLED) && !ConfigInit.CONFIG.devMode) {
-            return VoxelShapes.empty();
+    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        if (!state.getValue(ENABLED) && !ConfigInit.CONFIG.devMode) {
+            return Shapes.empty();
         }
-        return super.getOutlineShape(state, world, pos, context);
+        return super.getShape(state, world, pos, context);
     }
 
     @Override
-    public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        if (!state.get(ENABLED)) {
-            return VoxelShapes.empty();
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        if (!state.getValue(ENABLED)) {
+            return Shapes.empty();
         }
         return super.getCollisionShape(state, world, pos, context);
     }
 
     @Override
-    protected MapCodec<? extends BlockWithEntity> getCodec() {
+    protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
     }
 

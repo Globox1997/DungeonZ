@@ -1,9 +1,9 @@
 package net.dungeonz.init;
 
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 
 public class SoundInit {
 
@@ -12,7 +12,7 @@ public class SoundInit {
     public static SoundEvent DUNGEON_COUNTDOWN_EVENT = register("dungeonz:dungeon_countdown");
 
     private static SoundEvent register(String id) {
-        return Registry.register(Registries.SOUND_EVENT, id, SoundEvent.of(Identifier.of(id)));
+        return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(ResourceLocation.parse(id)));
     }
 
     public static void init() {

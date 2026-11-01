@@ -11,19 +11,19 @@ import net.dungeonz.block.entity.DungeonPortalEntity;
 import net.dungeonz.init.BlockInit;
 import net.dungeonz.network.packet.DungeonPortalPacket;
 import net.dungeonz.util.DungeonHelper;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ScreenHandlerContext;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
-public class DungeonPortalScreenHandler extends ScreenHandler {
+public class DungeonPortalScreenHandler extends AbstractContainerMenu {
 
-    private final World world;
-    private final ScreenHandlerContext context;
+    private final Level world;
+    private final ContainerLevelAccess context;
     private final DungeonPortalEntity dungeonPortalEntity;
     private BlockPos pos;
 
@@ -40,10 +40,10 @@ public class DungeonPortalScreenHandler extends ScreenHandler {
     private boolean allowElytra = false;
 
     @Nullable
-    private Identifier backgroundId = null;
+    private ResourceLocation backgroundId = null;
 
-    public DungeonPortalScreenHandler(int syncId, PlayerInventory playerInventory, DungeonPortalPacket packet) {
-        this(syncId, playerInventory, new DungeonPortalEntity(packet.blockPos(), playerInventory.player.getWorld().getBlockState(packet.blockPos())), ScreenHandlerContext.EMPTY);
+    public DungeonPortalScreenHandler(int syncId, Inventory playerInventory, DungeonPortalPacket packet) {
+        this(syncId, playerInventory, new DungeonPortalEntity(packet.blockPos(), playerInventory.player.level().getBlockState(packet.blockPos())), ContainerLevelAccess.NULL);
         this.getDungeonPortalEntity().setDungeonType(packet.dungeonType());
         this.pos = packet.blockPos();
 
@@ -70,14 +70,14 @@ public class DungeonPortalScreenHandler extends ScreenHandler {
         this.backgroundId = packet.backgroundId().orElse(null);
     }
 
-    public DungeonPortalScreenHandler(int syncId, PlayerInventory playerInventory, DungeonPortalEntity dungeonPortalEntity, ScreenHandlerContext context) {
+    public DungeonPortalScreenHandler(int syncId, Inventory playerInventory, DungeonPortalEntity dungeonPortalEntity, ContainerLevelAccess context) {
         super(BlockInit.PORTAL, syncId);
         this.context = context;
-        this.world = playerInventory.player.getWorld();
+        this.world = playerInventory.player.level();
         this.dungeonPortalEntity = dungeonPortalEntity;
-        this.pos = dungeonPortalEntity.getPos();
+        this.pos = dungeonPortalEntity.getBlockPos();
 
-        if (!this.world.isClient()) {
+        if (!this.world.isClientSide()) {
             setDifficulties(this.dungeonPortalEntity.getDungeon().getDifficultyList());
             setRequiredItemStacks(DungeonHelper.getRequiredItemStackList(this.dungeonPortalEntity.getDungeon()));
             setPossibleLootItemStacks(DungeonHelper.getPossibleLootItemStackMap(this.dungeonPortalEntity.getDungeon(), this.world.getServer()));
@@ -85,22 +85,22 @@ public class DungeonPortalScreenHandler extends ScreenHandler {
     }
 
     @Override
-    public ItemStack quickMove(PlayerEntity var1, int var2) {
+    public ItemStack quickMoveStack(Player var1, int var2) {
         return null;
     }
 
     @Override
-    public boolean canUse(PlayerEntity player) {
-        return this.context.get((world, pos) -> {
-            if (!this.world.getBlockState(pos).isOf(BlockInit.DUNGEON_PORTAL)) {
+    public boolean stillValid(Player player) {
+        return this.context.evaluate((world, pos) -> {
+            if (!this.world.getBlockState(pos).is(BlockInit.DUNGEON_PORTAL)) {
                 return false;
             }
-            return player.squaredDistanceTo((double) pos.getX() + 0.5, (double) pos.getY() + 0.5, (double) pos.getZ() + 0.5) <= 64.0;
+            return player.distanceToSqr((double) pos.getX() + 0.5, (double) pos.getY() + 0.5, (double) pos.getZ() + 0.5) <= 64.0;
         }, true);
     }
 
     @Nullable
-    public Identifier getBackgroundId() {
+    public ResourceLocation getBackgroundId() {
         return this.backgroundId;
     }
 

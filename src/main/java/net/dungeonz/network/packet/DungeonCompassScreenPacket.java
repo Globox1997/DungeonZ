@@ -1,24 +1,23 @@
 package net.dungeonz.network.packet;
 
 import net.dungeonz.DungeonzMain;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import java.util.List;
 
-public record DungeonCompassScreenPacket(String dungeonType, List<String> dungeonIdList) implements CustomPayload {
+public record DungeonCompassScreenPacket(String dungeonType, List<String> dungeonIdList) implements CustomPacketPayload {
 
-    public static final CustomPayload.Id<DungeonCompassScreenPacket> PACKET_ID = new CustomPayload.Id<>(DungeonzMain.identifierOf("dungeon_compass_screen_packet"));
+    public static final CustomPacketPayload.Type<DungeonCompassScreenPacket> PACKET_ID = new CustomPacketPayload.Type<>(DungeonzMain.identifierOf("dungeon_compass_screen_packet"));
 
-    public static final PacketCodec<RegistryByteBuf, DungeonCompassScreenPacket> PACKET_CODEC = PacketCodec.of((value, buf) -> {
-        buf.writeString(value.dungeonType);
-        buf.writeCollection(value.dungeonIdList, PacketByteBuf::writeString);
-    }, buf -> new DungeonCompassScreenPacket(buf.readString(), buf.readList(PacketByteBuf::readString)));
+    public static final StreamCodec<RegistryFriendlyByteBuf, DungeonCompassScreenPacket> PACKET_CODEC = StreamCodec.ofMember((value, buf) -> {
+        buf.writeUtf(value.dungeonType);
+        buf.writeCollection(value.dungeonIdList, FriendlyByteBuf::writeUtf);
+    }, buf -> new DungeonCompassScreenPacket(buf.readUtf(), buf.readList(FriendlyByteBuf::readUtf)));
 
     @Override
-    public Id<? extends CustomPayload> getId() {
+    public Type<? extends CustomPacketPayload> type() {
         return PACKET_ID;
     }
 

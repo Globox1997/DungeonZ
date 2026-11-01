@@ -1,37 +1,37 @@
 package net.dungeonz.block.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.dungeonz.block.entity.DungeonPortalEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.render.block.entity.EndPortalBlockEntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.TheEndPortalRenderer;
 
 @Environment(EnvType.CLIENT)
-public class DungeonPortalRenderer extends EndPortalBlockEntityRenderer<DungeonPortalEntity> {
+public class DungeonPortalRenderer extends TheEndPortalRenderer<DungeonPortalEntity> {
 
-    public DungeonPortalRenderer(BlockEntityRendererFactory.Context ctx) {
+    public DungeonPortalRenderer(BlockEntityRendererProvider.Context ctx) {
         super(ctx);
     }
 
     @Override
-    public void render(DungeonPortalEntity endPortalBlockEntity, float f, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, int j) {
+    public void render(DungeonPortalEntity endPortalBlockEntity, float f, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i, int j) {
         super.render(endPortalBlockEntity, f, matrixStack, vertexConsumerProvider, i, j);
     }
 
     @Override
-    protected float getTopYOffset() {
+    protected float getOffsetUp() {
         return 1.0f;
     }
 
     @Override
-    protected float getBottomYOffset() {
+    protected float getOffsetDown() {
         return 0.0f;
     }
 
     @Override
-    public int getRenderDistance() {
+    public int getViewDistance() {
         return 256;
     }
 

@@ -1,16 +1,15 @@
 package net.dungeonz.access;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.Nullable;
-
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
 
 public interface ServerPlayerAccess {
 
-    public void setDungeonInfo(ServerWorld world, BlockPos portalPos, BlockPos playerPos);
+    public void setDungeonInfo(ServerLevel world, BlockPos portalPos, BlockPos playerPos);
 
     @Nullable
-    public ServerWorld getOldServerWorld();
+    public ServerLevel getOldServerWorld();
 
     public BlockPos getDungeonPortalBlockPos();
 

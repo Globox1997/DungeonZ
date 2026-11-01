@@ -2,8 +2,6 @@ package net.dungeonz;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-
-import net.minecraft.util.Identifier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -22,6 +20,7 @@ import net.dungeonz.init.WorldInit;
 import net.dungeonz.network.DungeonServerPacket;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.resources.ResourceLocation;
 
 public class DungeonzMain implements ModInitializer {
 
@@ -49,8 +48,8 @@ public class DungeonzMain implements ModInitializer {
         CommandInit.init();
     }
 
-    public static Identifier identifierOf(String name) {
-        return Identifier.of("dungeonz", name);
+    public static ResourceLocation identifierOf(String name) {
+        return ResourceLocation.fromNamespaceAndPath("dungeonz", name);
     }
 
 }

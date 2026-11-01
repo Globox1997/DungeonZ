@@ -11,21 +11,21 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import net.dungeonz.init.DimensionInit;
 import net.dungeonz.util.DungeonHelper;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.registry.Registries;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.network.ServerPlayerInteractionManager;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerPlayerGameMode;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
-@Mixin(ServerPlayerInteractionManager.class)
+@Mixin(ServerPlayerGameMode.class)
 public class ServerPlayerInteractionManagerMixin {
 
     // @Inject(method = "interactItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getCount()I", ordinal = 0), cancellable = true)
@@ -43,35 +43,35 @@ public class ServerPlayerInteractionManagerMixin {
     @Shadow
     @Mutable
     @Final
-    protected ServerPlayerEntity player;
+    protected ServerPlayer player;
 
     //net/minecraft/block/Block.onBreak (Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;Lnet/minecraft/entity/player/PlayerEntity;)Lnet/minecraft/block/BlockState;
-    @Inject(method = "tryBreakBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;onBreak(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;Lnet/minecraft/entity/player/PlayerEntity;)Lnet/minecraft/block/BlockState;"), cancellable = true)
+    @Inject(method = "destroyBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;"), cancellable = true)
     private void tryBreakBlockMixin(BlockPos pos, CallbackInfoReturnable<Boolean> info) {
-        if (!player.getWorld().isClient() && player.getWorld().getRegistryKey() == DimensionInit.DUNGEON_WORLD) {
+        if (!player.level().isClientSide() && player.level().dimension() == DimensionInit.DUNGEON_WORLD) {
             if (!player.isCreative() && DungeonHelper.getCurrentDungeon(player) != null
-                    && !DungeonHelper.getCurrentDungeon(player).getBreakableBlockIdList().contains(Registries.BLOCK.getRawId(player.getWorld().getBlockState(pos).getBlock()))) {
+                    && !DungeonHelper.getCurrentDungeon(player).getBreakableBlockIdList().contains(BuiltInRegistries.BLOCK.getId(player.level().getBlockState(pos).getBlock()))) {
                 info.setReturnValue(false);
             } else {
                 if (DungeonHelper.getDungeonPortalEntity(player) != null && !DungeonHelper.getDungeonPortalEntity(player).getReplaceBlockIdMap().containsKey(pos)) {
-                    DungeonHelper.getDungeonPortalEntity(player).addReplaceBlockId(pos, player.getWorld().getBlockState(pos).getBlock());
-                    DungeonHelper.getDungeonPortalEntity(player).markDirty();
+                    DungeonHelper.getDungeonPortalEntity(player).addReplaceBlockId(pos, player.level().getBlockState(pos).getBlock());
+                    DungeonHelper.getDungeonPortalEntity(player).setChanged();
                 }
             }
         }
     }
 
-    @Inject(method = "interactBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerPlayerInteractionManager;isCreative()Z"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
-    private void interactBlockMixin(ServerPlayerEntity player, World world, ItemStack stack, Hand hand, BlockHitResult hitResult, CallbackInfoReturnable<ActionResult> info, BlockPos blockPos,
-            BlockState blockState, boolean bl, boolean bl2, ItemStack itemStack, ItemUsageContext itemUsageContext) {
-        if (world.getRegistryKey() == DimensionInit.DUNGEON_WORLD && !player.isCreative() && stack.getItem() instanceof BlockItem) {
+    @Inject(method = "useItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayerGameMode;isCreative()Z"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
+    private void interactBlockMixin(ServerPlayer player, Level world, ItemStack stack, InteractionHand hand, BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> info, BlockPos blockPos,
+            BlockState blockState, boolean bl, boolean bl2, ItemStack itemStack, UseOnContext itemUsageContext) {
+        if (world.dimension() == DimensionInit.DUNGEON_WORLD && !player.isCreative() && stack.getItem() instanceof BlockItem) {
             if (DungeonHelper.getCurrentDungeon(player) != null) {
-                if (!DungeonHelper.getCurrentDungeon(player).getplaceableBlockIdList().contains(Registries.BLOCK.getRawId(((BlockItem) stack.getItem()).getBlock()))) {
-                    info.setReturnValue(ActionResult.PASS);
+                if (!DungeonHelper.getCurrentDungeon(player).getplaceableBlockIdList().contains(BuiltInRegistries.BLOCK.getId(((BlockItem) stack.getItem()).getBlock()))) {
+                    info.setReturnValue(InteractionResult.PASS);
                 } else if (DungeonHelper.getDungeonPortalEntity(player) != null) {
-                    if (!DungeonHelper.getDungeonPortalEntity(player).getReplaceBlockIdMap().containsKey(itemUsageContext.getBlockPos().offset(itemUsageContext.getSide()))) {
-                        DungeonHelper.getDungeonPortalEntity(player).addReplaceBlockId(itemUsageContext.getBlockPos().offset(itemUsageContext.getSide()), Blocks.AIR);
-                        DungeonHelper.getDungeonPortalEntity(player).markDirty();
+                    if (!DungeonHelper.getDungeonPortalEntity(player).getReplaceBlockIdMap().containsKey(itemUsageContext.getClickedPos().relative(itemUsageContext.getClickedFace()))) {
+                        DungeonHelper.getDungeonPortalEntity(player).addReplaceBlockId(itemUsageContext.getClickedPos().relative(itemUsageContext.getClickedFace()), Blocks.AIR);
+                        DungeonHelper.getDungeonPortalEntity(player).setChanged();
                     }
                 }
             }
