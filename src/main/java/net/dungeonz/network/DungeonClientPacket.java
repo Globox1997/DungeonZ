@@ -24,7 +24,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class DungeonClientPacket {
@@ -47,7 +47,7 @@ public class DungeonClientPacket {
                 if (context.client().level.getBlockEntity(dungeonPortalPos) != null && context.client().level.getBlockEntity(dungeonPortalPos) instanceof DungeonPortalEntity dungeonPortalEntity) {
                     dungeonPortalEntity.setDifficulty(difficulty);
 
-                    if (context.client().screen instanceof DungeonPortalScreen dungeonPortalScreen) {
+                    if (context.client().gui.screen() instanceof DungeonPortalScreen dungeonPortalScreen) {
                         dungeonPortalScreen.difficultyButton.setText(Component.translatable("dungeonz.difficulty." + difficulty));
                     }
                     if (context.client().player.containerMenu instanceof DungeonPortalScreenHandler dungeonPortalScreenHandler) {
@@ -67,12 +67,12 @@ public class DungeonClientPacket {
                     if (context.client().level.getBlockEntity(portalOrGatePos) instanceof DungeonPortalEntity dungeonPortalEntity) {
                         dungeonPortalEntity.setDungeonType(dungeonTypeOrBlockId);
                         dungeonPortalEntity.setDifficulty(difficultyOrParticleId);
-                        context.client().setScreen(new DungeonPortalOpScreen(portalOrGatePos));
+                        context.client().gui.setScreen(new DungeonPortalOpScreen(portalOrGatePos));
                     } else if (context.client().level.getBlockEntity(portalOrGatePos) instanceof DungeonGateEntity dungeonGateEntity) {
-                        dungeonGateEntity.setBlockId(ResourceLocation.parse(dungeonTypeOrBlockId));
+                        dungeonGateEntity.setBlockId(Identifier.parse(dungeonTypeOrBlockId));
                         dungeonGateEntity.setParticleEffectId(difficultyOrParticleId);
                         dungeonGateEntity.setUnlockItemId(unlockItemId);
-                        context.client().setScreen(new DungeonGateOpScreen(portalOrGatePos));
+                        context.client().gui.setScreen(new DungeonGateOpScreen(portalOrGatePos));
                     }
                 }
             });
@@ -81,7 +81,7 @@ public class DungeonClientPacket {
             String dungeonType = payload.dungeonType();
             List<String> dungeonIds = payload.dungeonIdList();
             context.client().execute(() -> {
-                context.client().setScreen(new DungeonCompassScreen(dungeonType, dungeonIds));
+                context.client().gui.setScreen(new DungeonCompassScreen(dungeonType, dungeonIds));
             });
         });
         ClientPlayNetworking.registerGlobalReceiver(DungeonSyncGatePacket.PACKET_ID, (payload, context) -> {
@@ -96,7 +96,7 @@ public class DungeonClientPacket {
                 while (iterator.hasNext()) {
                     BlockPos pos = iterator.next();
                     if (context.client().level.getBlockEntity(pos) != null && context.client().level.getBlockEntity(pos) instanceof DungeonGateEntity dungeonGateEntity) {
-                        dungeonGateEntity.setBlockId(ResourceLocation.parse(blockId));
+                        dungeonGateEntity.setBlockId(Identifier.parse(blockId));
                         dungeonGateEntity.setParticleEffectId(particleId);
                         dungeonGateEntity.setUnlockItemId(unlockItemId);
                     }

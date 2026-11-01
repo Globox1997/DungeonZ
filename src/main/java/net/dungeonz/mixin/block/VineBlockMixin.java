@@ -34,7 +34,7 @@ public abstract class VineBlockMixin extends Block {
                     world.setBlock(pos.below(), (BlockState) this.defaultBlockState().setValue(VineBlock.getPropertyForFace(hit.getDirection().getOpposite()), true), Block.UPDATE_CLIENTS);
                 }
             }
-            return InteractionResult.sidedSuccess(world.isClientSide);
+            return InteractionResult.SUCCESS;
         }
         return super.useWithoutItem(state, world, pos, player, hit);
     }

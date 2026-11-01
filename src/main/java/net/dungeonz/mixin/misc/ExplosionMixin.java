@@ -6,30 +6,32 @@ import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.dungeonz.init.DimensionInit;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ServerExplosion;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Explosion.BlockInteraction;
 import net.minecraft.world.level.Level;
 
-@Mixin(Explosion.class)
+@Mixin(ServerExplosion.class)
 public class ExplosionMixin {
 
     @Shadow
     @Mutable
     @Final
-    private Level level;
+    private ServerLevel level;
 
     @Shadow
     @Mutable
     @Final
-    private BlockInteraction blockInteraction;
+    private Explosion.BlockInteraction blockInteraction;
 
-    @Inject(method = "finalizeExplosion", at = @At("HEAD"))
-    private void affectWorldMixin(boolean particles, CallbackInfo info) {
+    @Inject(method = "explode", at = @At("HEAD"))
+    private void affectWorldMixin(CallbackInfoReturnable<Integer> info) {
         if (level.dimension() == DimensionInit.DUNGEON_WORLD) {
-            blockInteraction = BlockInteraction.KEEP;
+            blockInteraction = Explosion.BlockInteraction.KEEP;
         }
     }
 

@@ -4,6 +4,8 @@ import net.dungeonz.DungeonzMain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import java.util.HashSet;
 import java.util.Set;
@@ -12,12 +14,14 @@ public record DungeonSyncGatePacket(Set<BlockPos> dungeonGatesPosList, String bl
 
     public static final CustomPacketPayload.Type<DungeonSyncGatePacket> PACKET_ID = new CustomPacketPayload.Type<>(DungeonzMain.identifierOf("dungeon_sync_gate_packet"));
 
+    private static final StreamCodec<ByteBuf, Set<BlockPos>> POS_SET_CODEC = BlockPos.STREAM_CODEC.apply(ByteBufCodecs.collection(HashSet::new));
+
     public static final StreamCodec<RegistryFriendlyByteBuf, DungeonSyncGatePacket> PACKET_CODEC = StreamCodec.ofMember((value, buf) -> {
-        buf.writeCollection(value.dungeonGatesPosList, BlockPos.STREAM_CODEC);
+        POS_SET_CODEC.encode(buf, value.dungeonGatesPosList);
         buf.writeUtf(value.blockId);
         buf.writeUtf(value.particleEffect);
         buf.writeUtf(value.unlockItem);
-    }, buf -> new DungeonSyncGatePacket(buf.readCollection(HashSet::new, BlockPos.STREAM_CODEC), buf.readUtf(), buf.readUtf(), buf.readUtf()));
+    }, buf -> new DungeonSyncGatePacket(POS_SET_CODEC.decode(buf), buf.readUtf(), buf.readUtf(), buf.readUtf()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

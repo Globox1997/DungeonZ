@@ -23,7 +23,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.monster.Monster;
@@ -31,12 +31,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 
 public class DungeonGateEntity extends BlockEntity {
 
     private static final List<Direction> directions = List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP, Direction.DOWN);
-    private ResourceLocation gateBlockId = ResourceLocation.parse("minecraft:chiseled_stone_bricks");
+    private Identifier gateBlockId = Identifier.parse("minecraft:chiseled_stone_bricks");
     private String unlockItemId = "";
     private String gateParticleId = "minecraft:scrape";
     private final List<Integer> dungeonEdgeList = new ArrayList<Integer>();
@@ -46,25 +48,25 @@ public class DungeonGateEntity extends BlockEntity {
     }
 
     @Override
-    public void loadAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
-        super.loadAdditional(nbt, registryLookup);
-        this.gateBlockId = ResourceLocation.parse(nbt.getString("GateBlockId"));
-        this.unlockItemId = nbt.getString("UnlockItemId");
-        this.gateParticleId = nbt.getString("GateParticleId");
+    protected void loadAdditional(ValueInput nbt) {
+        super.loadAdditional(nbt);
+        this.gateBlockId = Identifier.parse(nbt.getStringOr("GateBlockId", "minecraft:chiseled_stone_bricks"));
+        this.unlockItemId = nbt.getStringOr("UnlockItemId", "");
+        this.gateParticleId = nbt.getStringOr("GateParticleId", "");
 
-        if (nbt.getInt("DungeonEdgeSize") > 0) {
+        if (nbt.getIntOr("DungeonEdgeSize", 0) > 0) {
             this.dungeonEdgeList.clear();
-            for (int i = 0; i < nbt.getInt("DungeonEdgeSize") / 3; i++) {
-                this.dungeonEdgeList.add(nbt.getInt("DungeonEdgeX" + i));
-                this.dungeonEdgeList.add(nbt.getInt("DungeonEdgeY" + i));
-                this.dungeonEdgeList.add(nbt.getInt("DungeonEdgeZ" + i));
+            for (int i = 0; i < nbt.getIntOr("DungeonEdgeSize", 0) / 3; i++) {
+                this.dungeonEdgeList.add(nbt.getIntOr("DungeonEdgeX" + i, 0));
+                this.dungeonEdgeList.add(nbt.getIntOr("DungeonEdgeY" + i, 0));
+                this.dungeonEdgeList.add(nbt.getIntOr("DungeonEdgeZ" + i, 0));
             }
         }
     }
 
     @Override
-    public void saveAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
-        super.saveAdditional(nbt, registryLookup);
+    protected void saveAdditional(ValueOutput nbt) {
+        super.saveAdditional(nbt);
         nbt.putString("GateBlockId", this.gateBlockId.toString());
         nbt.putString("UnlockItemId", this.unlockItemId.toString());
         nbt.putString("GateParticleId", this.gateParticleId.toString());
@@ -157,15 +159,15 @@ public class DungeonGateEntity extends BlockEntity {
         if (this.unlockItemId.equals("")) {
             return null;
         }
-        return BuiltInRegistries.ITEM.get(ResourceLocation.parse(this.unlockItemId));
+        return BuiltInRegistries.ITEM.getValue(Identifier.parse(this.unlockItemId));
     }
 
-    public void setBlockId(ResourceLocation gateBlockId) {
+    public void setBlockId(Identifier gateBlockId) {
         this.gateBlockId = gateBlockId;
     }
 
-    public BlockState getBlockState() {
-        return BuiltInRegistries.BLOCK.get(this.gateBlockId).defaultBlockState();
+    public BlockState getGateBlockState() {
+        return BuiltInRegistries.BLOCK.getValue(this.gateBlockId).defaultBlockState();
     }
 
     public void setParticleEffectId(String gateParticleId) {
@@ -186,7 +188,7 @@ public class DungeonGateEntity extends BlockEntity {
             // RegistryWrapper.WrapperLookup.of(Registries.PARTICLE_TYPE.getReadOnlyWrapper().streamEntries()));
 
             return ParticleArgument.readParticle(new StringReader(this.gateParticleId.toString()),
-                    HolderLookup.Provider.create(Stream.of(BuiltInRegistries.PARTICLE_TYPE.asLookup())));
+                    HolderLookup.Provider.create(Stream.of(BuiltInRegistries.PARTICLE_TYPE)));
         } catch (CommandSyntaxException commandSyntaxException) {
         }
         return null;

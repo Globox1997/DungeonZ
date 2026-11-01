@@ -5,7 +5,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 import org.spongepowered.asm.mixin.injection.At;
 
 import net.dungeonz.block.entity.DungeonPortalEntity;
@@ -15,12 +14,11 @@ import net.dungeonz.network.DungeonServerPacket;
 import net.dungeonz.util.DungeonHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 
 @Mixin(PlayerList.class)
@@ -39,27 +37,26 @@ public class PlayerManagerMixin {
         }
     }
 
-    @Inject(method = "respawn", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;addRespawnedPlayer(Lnet/minecraft/server/level/ServerPlayer;)V"), locals = LocalCapture.CAPTURE_FAILSOFT)
-    private void respawnPlayerMixin(ServerPlayer oldPlayer, boolean alive, Entity.RemovalReason removalReason, CallbackInfoReturnable<ServerPlayer> info, DimensionTransition teleportTarget,
-            ServerLevel serverWorld, ServerPlayer serverPlayerEntity) {
+    @Inject(method = "respawn", at = @At("HEAD"))
+    private void respawnPlayerMixin(ServerPlayer oldPlayer, boolean alive, Entity.RemovalReason removalReason, CallbackInfoReturnable<ServerPlayer> info) {
         if (!alive && DungeonHelper.getCurrentDungeon(oldPlayer) != null) {
             DungeonPortalEntity dungeonPortalEntity = DungeonHelper.getDungeonPortalEntity(oldPlayer);
             if (!dungeonPortalEntity.getDungeon().isRespawnAllowed()) {
                 dungeonPortalEntity.getDungeonPlayerUuids().remove(oldPlayer.getUUID());
-                dungeonPortalEntity.addDeadDungeonPlayerUuids(serverPlayerEntity.getUUID());
+                dungeonPortalEntity.addDeadDungeonPlayerUuids(oldPlayer.getUUID());
                 if (dungeonPortalEntity.getDungeonPlayerCount() == 0) {
-                    dungeonPortalEntity.setCooldownTime(dungeonPortalEntity.getDungeon().getCooldown() + (int) serverWorld.getGameTime());
+                    dungeonPortalEntity.setCooldownTime(dungeonPortalEntity.getDungeon().getCooldown() + (int) oldPlayer.level().getGameTime());
                 }
                 dungeonPortalEntity.setChanged();
             }
         }
     }
 
-    @ModifyVariable(method = "respawn", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/server/level/ServerPlayer;findRespawnPositionAndUseSpawnBlock(ZLnet/minecraft/world/level/portal/DimensionTransition$PostDimensionTransition;)Lnet/minecraft/world/level/portal/DimensionTransition;", ordinal = 0), ordinal = 0)
-    private DimensionTransition respawnPlayerMixin(DimensionTransition original, ServerPlayer oldPlayer, boolean alive, Entity.RemovalReason removalReason) {
+    @ModifyVariable(method = "respawn", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/server/level/ServerPlayer;findRespawnPositionAndUseSpawnBlock(ZLnet/minecraft/world/level/portal/TeleportTransition$PostTeleportTransition;)Lnet/minecraft/world/level/portal/TeleportTransition;", ordinal = 0), ordinal = 0)
+    private TeleportTransition respawnPlayerMixin(TeleportTransition original, ServerPlayer oldPlayer, boolean alive, Entity.RemovalReason removalReason) {
         if (!alive && DungeonHelper.getCurrentDungeon(oldPlayer) != null && DungeonHelper.getCurrentDungeon(oldPlayer).isRespawnAllowed()) {
             BlockPos pos = DungeonHelper.getDungeonPortalEntity(oldPlayer).getBlockPos();
-            return new DimensionTransition(oldPlayer.serverLevel(), new Vec3(pos.getX() * 16, 100, pos.getZ() * 16), Vec3.ZERO, oldPlayer.getYRot(), 0.0f, alive, DimensionTransition.DO_NOTHING);
+            return new TeleportTransition(oldPlayer.level(), new Vec3(pos.getX() * 16, 100, pos.getZ() * 16), Vec3.ZERO, oldPlayer.getYRot(), 0.0f, TeleportTransition.DO_NOTHING);
         }
         return original;
     }

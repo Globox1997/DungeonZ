@@ -14,7 +14,7 @@ import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Items;
@@ -32,7 +32,7 @@ import java.util.List;
 public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
 
     @Override
-    public ResourceLocation getFabricId() {
+    public Identifier getFabricId() {
         return DungeonzMain.identifierOf("dungeon_loader");
     }
 
@@ -56,8 +56,8 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
                 boolean keepInventory = data.has("keep_inventory") ? data.get("keep_inventory").getAsBoolean() : false;
                 boolean allowEnderPearl = data.has("ender_pearl") ? data.get("ender_pearl").getAsBoolean() : false;
                 boolean allowPositiveEffects = data.has("positive_effects") ? data.get("positive_effects").getAsBoolean() : false;
-                ResourceLocation dungeonBackgroundId = data.has("background_texture") && !data.get("background_texture").getAsString().isEmpty() ? ResourceLocation.parse(data.get("background_texture").getAsString()) : null;
-                ResourceLocation dungeonStructurePoolId = ResourceLocation.parse(data.get("dungeon_structure_pool_id").getAsString());
+                Identifier dungeonBackgroundId = data.has("background_texture") && !data.get("background_texture").getAsString().isEmpty() ? Identifier.parse(data.get("background_texture").getAsString()) : null;
+                Identifier dungeonStructurePoolId = Identifier.parse(data.get("dungeon_structure_pool_id").getAsString());
 
                 List<String> difficulties = new ArrayList<String>();
                 Gson gson = new Gson();
@@ -109,22 +109,22 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
 
                 while (blockIterator.hasNext()) {
                     String block = blockIterator.next();
-                    if (BuiltInRegistries.BLOCK.get(ResourceLocation.parse(block)).toString().equals("Block{minecraft:air}")) {
+                    if (BuiltInRegistries.BLOCK.getValue(Identifier.parse(block)).toString().equals("Block{minecraft:air}")) {
                         DungeonzMain.LOGGER.warn("{} is not a valid block identifier", block);
                         continue;
                     }
-                    int rawBlockId = BuiltInRegistries.BLOCK.getId(BuiltInRegistries.BLOCK.get(ResourceLocation.parse(block)));
+                    int rawBlockId = BuiltInRegistries.BLOCK.getId(BuiltInRegistries.BLOCK.getValue(Identifier.parse(block)));
 
                     JsonObject specificBlockObject = blockObject.get(block).getAsJsonObject();
 
                     if (specificBlockObject.has("spawns")) {
                         List<EntityType<?>> entityTypes = new ArrayList<EntityType<?>>();
                         for (int i = 0; i < specificBlockObject.get("spawns").getAsJsonArray().size(); i++) {
-                            if (!BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(specificBlockObject.get("spawns").getAsJsonArray().get(i).getAsString()))) {
+                            if (!BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.parse(specificBlockObject.get("spawns").getAsJsonArray().get(i).getAsString()))) {
                                 DungeonzMain.LOGGER.warn("{} is not a valid entity identifier", specificBlockObject.get("spawns").getAsJsonArray().get(i).getAsString());
                                 continue;
                             }
-                            entityTypes.add(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(specificBlockObject.get("spawns").getAsJsonArray().get(i).getAsString())));
+                            entityTypes.add(BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(specificBlockObject.get("spawns").getAsJsonArray().get(i).getAsString())));
                         }
                         blockIdEntityMap.put(rawBlockId, entityTypes);
 
@@ -135,10 +135,10 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
                         blockIdEntitySpawnChance.put(rawBlockId, difficultyChance);
 
                     } else if (specificBlockObject.has("boss_entity")) {
-                        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(specificBlockObject.get("boss_entity").getAsString()))) {
+                        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.parse(specificBlockObject.get("boss_entity").getAsString()))) {
                             DungeonzMain.LOGGER.warn("{} is not a valid entity identifier", specificBlockObject.get("boss_entity").getAsString());
                         }
-                        bossEntityType = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(specificBlockObject.get("boss_entity").getAsString()));
+                        bossEntityType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(specificBlockObject.get("boss_entity").getAsString()));
                         bossNbtCompound = tryReadNbtData(specificBlockObject);
                         bossBlockId = rawBlockId;
                     } else if (specificBlockObject.has("exit_block") && specificBlockObject.get("exit_block").getAsBoolean()) {
@@ -151,12 +151,12 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
 
                     blockIdBlockReplacement.put(rawBlockId, -1);
                     if (specificBlockObject.has("replace") && !specificBlockObject.get("replace").isJsonNull()) {
-                        ResourceLocation blockIdentifier = ResourceLocation.parse(specificBlockObject.get("replace").getAsString());
+                        Identifier blockIdentifier = Identifier.parse(specificBlockObject.get("replace").getAsString());
                         if (!BuiltInRegistries.BLOCK.containsKey(blockIdentifier)) {
                             DungeonzMain.LOGGER.warn("{} is not a valid block identifier", specificBlockObject.get("replace").getAsString());
                             continue;
                         }
-                        blockIdBlockReplacement.put(rawBlockId, BuiltInRegistries.BLOCK.getId(BuiltInRegistries.BLOCK.get(blockIdentifier)));
+                        blockIdBlockReplacement.put(rawBlockId, BuiltInRegistries.BLOCK.getId(BuiltInRegistries.BLOCK.getValue(blockIdentifier)));
                     }
                 }
 
@@ -167,34 +167,34 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
 
                 while (spawnerIterator.hasNext()) {
                     String entityString = spawnerIterator.next();
-                    ResourceLocation entityIdentifier = ResourceLocation.parse(entityString);
+                    Identifier entityIdentifier = Identifier.parse(entityString);
 
-                    if (BuiltInRegistries.ENTITY_TYPE.get(entityIdentifier).toString().equals("entity.minecraft.pig")) {
+                    if (BuiltInRegistries.ENTITY_TYPE.getValue(entityIdentifier).toString().equals("entity.minecraft.pig")) {
                         DungeonzMain.LOGGER.warn("{} is not a valid entity identifier", entityString);
                         continue;
                     }
-                    spawnerEntityIdCountMap.put(BuiltInRegistries.ENTITY_TYPE.getId(BuiltInRegistries.ENTITY_TYPE.get(entityIdentifier)), spawnerObject.get(entityString).getAsInt());
+                    spawnerEntityIdCountMap.put(BuiltInRegistries.ENTITY_TYPE.getId(BuiltInRegistries.ENTITY_TYPE.getValue(entityIdentifier)), spawnerObject.get(entityString).getAsInt());
                 }
                 List<Integer> breakableBlockIds = new ArrayList<Integer>();
                 if (data.has("breakable")) {
                     for (int i = 0; i < data.get("breakable").getAsJsonArray().size(); i++) {
-                        ResourceLocation blockIdentifier = ResourceLocation.parse(data.get("breakable").getAsJsonArray().get(i).getAsString());
-                        if (BuiltInRegistries.BLOCK.get(blockIdentifier).toString().equals("Block{minecraft:air}")) {
+                        Identifier blockIdentifier = Identifier.parse(data.get("breakable").getAsJsonArray().get(i).getAsString());
+                        if (BuiltInRegistries.BLOCK.getValue(blockIdentifier).toString().equals("Block{minecraft:air}")) {
                             DungeonzMain.LOGGER.warn("{} is not a valid block identifier", data.get("breakable").getAsJsonArray().get(i).getAsString());
                             continue;
                         }
-                        breakableBlockIds.add(BuiltInRegistries.BLOCK.getId(BuiltInRegistries.BLOCK.get(blockIdentifier)));
+                        breakableBlockIds.add(BuiltInRegistries.BLOCK.getId(BuiltInRegistries.BLOCK.getValue(blockIdentifier)));
                     }
                 }
                 List<Integer> placeableBlockIds = new ArrayList<Integer>();
                 if (data.has("placeable")) {
                     for (int i = 0; i < data.get("placeable").getAsJsonArray().size(); i++) {
-                        ResourceLocation blockIdentifier = ResourceLocation.parse(data.get("placeable").getAsJsonArray().get(i).getAsString());
-                        if (BuiltInRegistries.BLOCK.get(blockIdentifier).toString().equals("Block{minecraft:air}")) {
+                        Identifier blockIdentifier = Identifier.parse(data.get("placeable").getAsJsonArray().get(i).getAsString());
+                        if (BuiltInRegistries.BLOCK.getValue(blockIdentifier).toString().equals("Block{minecraft:air}")) {
                             DungeonzMain.LOGGER.warn("{} is not a valid block identifier", data.get("placeable").getAsJsonArray().get(i).getAsString());
                             continue;
                         }
-                        placeableBlockIds.add(BuiltInRegistries.BLOCK.getId(BuiltInRegistries.BLOCK.get(blockIdentifier)));
+                        placeableBlockIds.add(BuiltInRegistries.BLOCK.getId(BuiltInRegistries.BLOCK.getValue(blockIdentifier)));
                     }
                 }
 
@@ -213,8 +213,8 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
                     HashMap<Integer, Integer> requiredItemCountMap = new HashMap<>();
 
                     for (String itemString : requiredObject.get(difficulty).getAsJsonObject().keySet()) {
-                        ResourceLocation itemIdentifier = ResourceLocation.parse(itemString);
-                        if (!BuiltInRegistries.ITEM.containsKey(itemIdentifier) || BuiltInRegistries.ITEM.get(itemIdentifier) == Items.AIR) {
+                        Identifier itemIdentifier = Identifier.parse(itemString);
+                        if (!BuiltInRegistries.ITEM.containsKey(itemIdentifier) || BuiltInRegistries.ITEM.getValue(itemIdentifier) == Items.AIR) {
                             DungeonzMain.LOGGER.warn("{} is not a valid item identifier", itemString);
                             continue;
                         }
@@ -223,7 +223,7 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
                             DungeonzMain.LOGGER.warn("{} has to have a required count above 0", itemString);
                             continue;
                         }
-                        requiredItemCountMap.put(BuiltInRegistries.ITEM.getId(BuiltInRegistries.ITEM.get(itemIdentifier)), requiredCount);
+                        requiredItemCountMap.put(BuiltInRegistries.ITEM.getId(BuiltInRegistries.ITEM.getValue(itemIdentifier)), requiredCount);
                     }
                     difficultyRequiredItemCountMap.put(difficulty, requiredItemCountMap);
                 }
@@ -260,7 +260,7 @@ public class DungeonLoader implements SimpleSynchronousResourceReloadListener {
     private static CompoundTag tryReadNbtData(JsonObject json) {
         if (json.has("data") && json.get("data") != null && !json.get("data").getAsString().equals("")) {
             try {
-                return new TagParser(new StringReader(json.get("data").getAsString())).readStruct();
+                return TagParser.parseCompoundFully(json.get("data").getAsString());
             } catch (CommandSyntaxException e) {
                 e.printStackTrace();
                 throw new JsonParseException("Failed to load nbt data of json object " + json);

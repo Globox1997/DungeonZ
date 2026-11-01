@@ -13,12 +13,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 @Mixin(ServerPlayer.class)
 public abstract class ServerPlayerEntityMixin extends Player implements ServerPlayerAccess {
@@ -36,21 +38,19 @@ public abstract class ServerPlayerEntityMixin extends Player implements ServerPl
     @Unique
     private ServerLevel oldWorld = null;
 
-    public ServerPlayerEntityMixin(Level world, BlockPos pos, float yaw, GameProfile gameProfile) {
-        super(world, pos, yaw, gameProfile);
+    public ServerPlayerEntityMixin(Level world, GameProfile gameProfile) {
+        super(world, gameProfile);
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
-        this.dungeonPortalBlockPos = new BlockPos(nbt.getInt("DungeonPortalBlockPosX"), nbt.getInt("DungeonPortalBlockPosY"), nbt.getInt("DungeonPortalBlockPosZ"));
-        this.dungeonSpawnBlockPos = new BlockPos(nbt.getInt("DungeonSpawnBlockPosX"), nbt.getInt("DungeonSpawnBlockPosY"), nbt.getInt("DungeonSpawnBlockPosZ"));
-        if (nbt.contains("DungeonRegistryKey")) {
-            this.oldWorld = this.server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(nbt.getString("DungeonRegistryKey"))));
-        }
+    private void readCustomDataFromNbtMixin(ValueInput nbt, CallbackInfo info) {
+        this.dungeonPortalBlockPos = new BlockPos(nbt.getIntOr("DungeonPortalBlockPosX", 0), nbt.getIntOr("DungeonPortalBlockPosY", 0), nbt.getIntOr("DungeonPortalBlockPosZ", 0));
+        this.dungeonSpawnBlockPos = new BlockPos(nbt.getIntOr("DungeonSpawnBlockPosX", 0), nbt.getIntOr("DungeonSpawnBlockPosY", 0), nbt.getIntOr("DungeonSpawnBlockPosZ", 0));
+        nbt.getString("DungeonRegistryKey").ifPresent(key -> this.oldWorld = this.server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(key))));
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
+    private void writeCustomDataToNbtMixin(ValueOutput nbt, CallbackInfo info) {
         nbt.putInt("DungeonPortalBlockPosX", this.dungeonPortalBlockPos.getX());
         nbt.putInt("DungeonPortalBlockPosY", this.dungeonPortalBlockPos.getY());
         nbt.putInt("DungeonPortalBlockPosZ", this.dungeonPortalBlockPos.getZ());
@@ -60,14 +60,14 @@ public abstract class ServerPlayerEntityMixin extends Player implements ServerPl
         nbt.putInt("DungeonSpawnBlockPosZ", this.dungeonSpawnBlockPos.getZ());
 
         if (this.oldWorld != null) {
-            nbt.putString("DungeonRegistryKey", this.oldWorld.dimension().location().toString());
+            nbt.putString("DungeonRegistryKey", this.oldWorld.dimension().identifier().toString());
         }
     }
 
     @Override
     public void setDungeonInfo(ServerLevel world, BlockPos portalPos, BlockPos playerPos) {
-        this.dungeonPortalBlockPos = new BlockPos(portalPos);
-        this.dungeonSpawnBlockPos = new BlockPos(playerPos);
+        this.dungeonPortalBlockPos = portalPos.immutable();
+        this.dungeonSpawnBlockPos = playerPos.immutable();
         this.oldWorld = world;
     }
 

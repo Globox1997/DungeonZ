@@ -3,7 +3,6 @@ package net.dungeonz.block;
 import java.util.Iterator;
 import org.jetbrains.annotations.Nullable;
 
-import com.mojang.serialization.MapCodec;
 
 import net.dungeonz.DungeonzMain;
 import net.dungeonz.block.entity.DungeonPortalEntity;
@@ -14,6 +13,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -33,8 +34,6 @@ import net.partyaddon.network.PartyAddonServerPacket;
 
 public class DungeonPortalBlock extends BaseEntityBlock implements LiquidBlockContainer {
 
-    public static final MapCodec<DungeonPortalBlock> CODEC = DungeonPortalBlock.simpleCodec(DungeonPortalBlock::new);
-
     public DungeonPortalBlock(Properties settings) {
         super(settings);
     }
@@ -45,8 +44,8 @@ public class DungeonPortalBlock extends BaseEntityBlock implements LiquidBlockCo
     }
 
     @Override
-    public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.INVISIBLE;
     }
 
     @Override
@@ -64,7 +63,7 @@ public class DungeonPortalBlock extends BaseEntityBlock implements LiquidBlockCo
                 if (!world.isClientSide()) {
                     DungeonServerPacket.writeS2COpenOpScreenPacket((ServerPlayer) player, dungeonPortalEntity, null);
                 }
-                return InteractionResult.sidedSuccess(world.isClientSide());
+                return InteractionResult.SUCCESS;
             } else if (dungeonPortalEntity.getDungeon() != null) {
                 if (!world.isClientSide()) {
                     if (DungeonzMain.isPartyAddonLoaded) {
@@ -72,14 +71,14 @@ public class DungeonPortalBlock extends BaseEntityBlock implements LiquidBlockCo
                     }
                     player.openMenu(state.getMenuProvider(world, pos));
                 }
-                return InteractionResult.sidedSuccess(world.isClientSide());
+                return InteractionResult.SUCCESS;
             }
         }
         return super.useWithoutItem(state, world, pos, player, hit);
     }
 
     @Override
-    public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
+    protected void entityInside(BlockState state, Level world, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         if (!world.isClientSide() && !entity.isPassenger() && !entity.isVehicle() && entity.canUsePortal(false) && entity instanceof ServerPlayer) {
             if (!entity.isOnPortalCooldown()) {
                 if (isOtherDungeonPortalBlockNearby(world, pos)) {
@@ -105,7 +104,7 @@ public class DungeonPortalBlock extends BaseEntityBlock implements LiquidBlockCo
     }
 
     public static boolean isOtherDungeonPortalBlockNearby(Level world, BlockPos pos) {
-        for (BlockPos checkPos : BlockPos.withinManhattan(pos, 1, 1, 1)) {
+        for (BlockPos checkPos : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
             if (checkPos.equals(pos)) {
                 continue;
             }
@@ -118,7 +117,7 @@ public class DungeonPortalBlock extends BaseEntityBlock implements LiquidBlockCo
 
     @Nullable
     public static BlockPos getMainDungeonPortalBlockPos(Level world, BlockPos pos) {
-        BlockPos checkPos = new BlockPos(pos);
+        BlockPos checkPos = pos.immutable();
         for (int i = 1; i < 30; i++) {
             if (world.getBlockState(checkPos.east(1)).is(BlockInit.DUNGEON_PORTAL)) {
                 checkPos = checkPos.east(1);
@@ -151,14 +150,10 @@ public class DungeonPortalBlock extends BaseEntityBlock implements LiquidBlockCo
         return null;
     }
 
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
 
     // Used for not getting removed by water
     @Override
-    public boolean canPlaceLiquid(@Nullable Player player, BlockGetter world, BlockPos pos, BlockState state, Fluid fluid) {
+    public boolean canPlaceLiquid(@Nullable LivingEntity user, BlockGetter world, BlockPos pos, BlockState state, Fluid fluid) {
         return false;
     }
 

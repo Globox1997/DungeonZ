@@ -8,15 +8,16 @@ import net.dungeonz.network.DungeonServerPacket;
 import net.dungeonz.network.packet.DungeonPortalPacket;
 import net.dungeonz.util.DungeonHelper;
 import net.dungeonz.util.InventoryHelper;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -31,13 +32,15 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.TheEndPortalBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.Map.Entry;
 
-public class DungeonPortalEntity extends TheEndPortalBlockEntity implements ExtendedScreenHandlerFactory<DungeonPortalPacket> {
+public class DungeonPortalEntity extends TheEndPortalBlockEntity implements ExtendedMenuProvider<DungeonPortalPacket> {
 
     private static final int MAX_WAITING_DISTANCE = 32;
 
@@ -71,126 +74,126 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
     }
 
     @Override
-    public void loadAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
-        super.loadAdditional(nbt, registryLookup);
-        this.dungeonType = nbt.getString("DungeonType");
-        this.difficulty = nbt.getString("Difficulty");
-        this.dungeonStructureGenerated = nbt.getBoolean("DungeonStructureGenerated");
+    protected void loadAdditional(ValueInput nbt) {
+        super.loadAdditional(nbt);
+        this.dungeonType = nbt.getStringOr("DungeonType", "");
+        this.difficulty = nbt.getStringOr("Difficulty", "");
+        this.dungeonStructureGenerated = nbt.getBooleanOr("DungeonStructureGenerated", false);
         this.dungeonPlayerUuids.clear();
-        for (int i = 0; i < nbt.getInt("DungeonPlayerCount"); i++) {
-            this.dungeonPlayerUuids.add(nbt.getUUID("PlayerUUID" + i));
+        for (int i = 0; i < nbt.getIntOr("DungeonPlayerCount", 0); i++) {
+            nbt.read("PlayerUUID" + i, UUIDUtil.CODEC).ifPresent(this.dungeonPlayerUuids::add);
         }
         this.deadDungeonPlayerUuids.clear();
-        for (int i = 0; i < nbt.getInt("DeadDungeonPlayerCount"); i++) {
-            this.deadDungeonPlayerUuids.add(nbt.getUUID("DeadPlayerUUID" + i));
+        for (int i = 0; i < nbt.getIntOr("DeadDungeonPlayerCount", 0); i++) {
+            nbt.read("DeadPlayerUUID" + i, UUIDUtil.CODEC).ifPresent(this.deadDungeonPlayerUuids::add);
         }
-        this.maxGroupSize = nbt.getInt("MaxGroupSize");
-        this.minGroupSize = nbt.getInt("MinGroupSize");
-        this.cooldownTime = nbt.getInt("CooldownTime");
-        this.autoKickTime = nbt.getInt("AutoKickTime");
-        this.privateGroup = nbt.getBoolean("PrivateGroup");
+        this.maxGroupSize = nbt.getIntOr("MaxGroupSize", 0);
+        this.minGroupSize = nbt.getIntOr("MinGroupSize", 0);
+        this.cooldownTime = nbt.getIntOr("CooldownTime", 0);
+        this.autoKickTime = nbt.getIntOr("AutoKickTime", 0);
+        this.privateGroup = nbt.getBooleanOr("PrivateGroup", false);
         this.blockBlockPosMap.clear();
-        if (nbt.getInt("BlockMapSize") > 0) {
-            for (int i = 0; i < nbt.getInt("BlockMapSize"); i++) {
+        if (nbt.getIntOr("BlockMapSize", 0) > 0) {
+            for (int i = 0; i < nbt.getIntOr("BlockMapSize", 0); i++) {
                 ArrayList<BlockPos> posList = new ArrayList<>();
-                for (int u = 0; u < nbt.getInt("BlockListSize" + i); u++) {
-                    int[] blockPos = nbt.getIntArray("BlockPos" + i + "" + u);
+                for (int u = 0; u < nbt.getIntOr("BlockListSize" + i, 0); u++) {
+                    int[] blockPos = nbt.getIntArray("BlockPos" + i + "" + u).orElse(new int[0]);
                     posList.add(new BlockPos(blockPos[0], blockPos[1], blockPos[2]));
                 }
-                this.blockBlockPosMap.put(nbt.getInt("BlockId" + i), posList);
+                this.blockBlockPosMap.put(nbt.getIntOr("BlockId" + i, 0), posList);
             }
         }
 
-        int[] bossPos = nbt.getIntArray("BossPos");
+        int[] bossPos = nbt.getIntArray("BossPos").orElse(new int[0]);
         if (bossPos.length > 0) {
             this.bossBlockPos = new BlockPos(bossPos[0], bossPos[1], bossPos[2]);
         }
-        int[] bossLootPos = nbt.getIntArray("BossLootPos");
+        int[] bossLootPos = nbt.getIntArray("BossLootPos").orElse(new int[0]);
         if (bossLootPos.length > 0) {
             this.bossLootBlockPos = new BlockPos(bossLootPos[0], bossLootPos[1], bossLootPos[2]);
         }
 
-        if (nbt.getInt("ChestListSize") > 0) {
+        if (nbt.getIntOr("ChestListSize", 0) > 0) {
             this.chestPosList.clear();
-            for (int i = 0; i < nbt.getInt("ChestListSize"); i++) {
-                int[] chestPos = nbt.getIntArray("ChestPos" + i);
+            for (int i = 0; i < nbt.getIntOr("ChestListSize", 0); i++) {
+                int[] chestPos = nbt.getIntArray("ChestPos" + i).orElse(new int[0]);
                 this.chestPosList.add(new BlockPos(chestPos[0], chestPos[1], chestPos[2]));
             }
         }
 
-        if (nbt.getInt("ExitListSize") > 0) {
+        if (nbt.getIntOr("ExitListSize", 0) > 0) {
             this.exitPosList.clear();
-            for (int i = 0; i < nbt.getInt("ExitListSize"); i++) {
-                int[] exitPos = nbt.getIntArray("ExitPos" + i);
+            for (int i = 0; i < nbt.getIntOr("ExitListSize", 0); i++) {
+                int[] exitPos = nbt.getIntArray("ExitPos" + i).orElse(new int[0]);
                 this.exitPosList.add(new BlockPos(exitPos[0], exitPos[1], exitPos[2]));
             }
         }
 
-        if (nbt.getInt("SpawnerMapSize") > 0) {
+        if (nbt.getIntOr("SpawnerMapSize", 0) > 0) {
             this.spawnerPosEntityIdMap.clear();
-            for (int i = 0; i < nbt.getInt("SpawnerMapSize"); i++) {
-                int[] spawnerPos = nbt.getIntArray("SpawnerPos" + i);
+            for (int i = 0; i < nbt.getIntOr("SpawnerMapSize", 0); i++) {
+                int[] spawnerPos = nbt.getIntArray("SpawnerPos" + i).orElse(new int[0]);
                 this.spawnerPosEntityIdMap.put(new BlockPos(spawnerPos[0], spawnerPos[1], spawnerPos[2]), spawnerPos[3]);
             }
         }
 
-        if (nbt.getInt("ReplacePosSize") > 0) {
+        if (nbt.getIntOr("ReplacePosSize", 0) > 0) {
             this.replacePosBlockIdMap.clear();
-            for (int i = 0; i < nbt.getInt("ReplacePosSize"); i++) {
-                int[] replacePos = nbt.getIntArray("ReplacePos" + i);
+            for (int i = 0; i < nbt.getIntOr("ReplacePosSize", 0); i++) {
+                int[] replacePos = nbt.getIntArray("ReplacePos" + i).orElse(new int[0]);
                 this.replacePosBlockIdMap.put(new BlockPos(replacePos[0], replacePos[1], replacePos[2]), replacePos[3]);
             }
         }
 
-        if (nbt.getInt("MovingPosSize") > 0) {
+        if (nbt.getIntOr("MovingPosSize", 0) > 0) {
             this.movingBlockMap.clear();
-            for (int i = 0; i < nbt.getInt("MovingPosSize"); i++) {
-                int[] movingPos = nbt.getIntArray("MovingPos" + i);
+            for (int i = 0; i < nbt.getIntOr("MovingPosSize", 0); i++) {
+                int[] movingPos = nbt.getIntArray("MovingPos" + i).orElse(new int[0]);
                 this.movingBlockMap.put(new BlockPos(movingPos[0], movingPos[1], movingPos[2]), movingPos[3]);
             }
         }
 
-        if (nbt.getInt("PoweredPosSize") > 0) {
+        if (nbt.getIntOr("PoweredPosSize", 0) > 0) {
             this.poweredBlockMap.clear();
-            for (int i = 0; i < nbt.getInt("PoweredPosSize"); i++) {
-                int[] poweredPos = nbt.getIntArray("PoweredPos" + i);
+            for (int i = 0; i < nbt.getIntOr("PoweredPosSize", 0); i++) {
+                int[] poweredPos = nbt.getIntArray("PoweredPos" + i).orElse(new int[0]);
                 boolean isPowered = poweredPos[4] == 1;
                 this.poweredBlockMap.put(new BlockPos(poweredPos[0], poweredPos[1], poweredPos[2]), new Powered(poweredPos[3], isPowered, poweredPos[5], poweredPos[6]));
             }
         }
 
-        if (nbt.getInt("DungeonEdgeSize") > 0) {
+        if (nbt.getIntOr("DungeonEdgeSize", 0) > 0) {
             this.dungeonEdgeList.clear();
-            for (int i = 0; i < nbt.getInt("DungeonEdgeSize") / 3; i++) {
-                int[] dungeonEdgePos = nbt.getIntArray("DungeonEdge" + i);
+            for (int i = 0; i < nbt.getIntOr("DungeonEdgeSize", 0) / 3; i++) {
+                int[] dungeonEdgePos = nbt.getIntArray("DungeonEdge" + i).orElse(new int[0]);
                 this.dungeonEdgeList.add(dungeonEdgePos[0]);
                 this.dungeonEdgeList.add(dungeonEdgePos[1]);
                 this.dungeonEdgeList.add(dungeonEdgePos[2]);
             }
         }
 
-        if (nbt.getInt("GateListSize") > 0) {
+        if (nbt.getIntOr("GateListSize", 0) > 0) {
             this.gatePosList.clear();
-            for (int i = 0; i < nbt.getInt("GateListSize"); i++) {
-                int[] gatePos = nbt.getIntArray("GatePos" + i);
+            for (int i = 0; i < nbt.getIntOr("GateListSize", 0); i++) {
+                int[] gatePos = nbt.getIntArray("GatePos" + i).orElse(new int[0]);
                 this.gatePosList.add(new BlockPos(gatePos[0], gatePos[1], gatePos[2]));
             }
         }
     }
 
     @Override
-    public void saveAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
-        super.saveAdditional(nbt, registryLookup);
+    protected void saveAdditional(ValueOutput nbt) {
+        super.saveAdditional(nbt);
         nbt.putString("DungeonType", this.dungeonType);
         nbt.putString("Difficulty", this.difficulty);
         nbt.putBoolean("DungeonStructureGenerated", this.dungeonStructureGenerated);
         nbt.putInt("DungeonPlayerCount", this.dungeonPlayerUuids.size());
         for (int i = 0; i < this.dungeonPlayerUuids.size(); i++) {
-            nbt.putUUID("PlayerUUID" + i, this.dungeonPlayerUuids.get(i));
+            nbt.store("PlayerUUID" + i, UUIDUtil.CODEC, this.dungeonPlayerUuids.get(i));
         }
         nbt.putInt("DeadDungeonPlayerCount", this.deadDungeonPlayerUuids.size());
         for (int i = 0; i < this.deadDungeonPlayerUuids.size(); i++) {
-            nbt.putUUID("DeadPlayerUUID" + i, this.deadDungeonPlayerUuids.get(i));
+            nbt.store("DeadPlayerUUID" + i, UUIDUtil.CODEC, this.deadDungeonPlayerUuids.get(i));
         }
         nbt.putInt("MaxGroupSize", this.maxGroupSize);
         nbt.putInt("MinGroupSize", this.minGroupSize);
@@ -205,25 +208,25 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
                 nbt.putInt("BlockId" + blockCount, entry.getKey());
                 nbt.putInt("BlockListSize" + blockCount, entry.getValue().size());
                 for (int i = 0; i < entry.getValue().size(); i++) {
-                    nbt.putIntArray("BlockPos" + blockCount + "" + i, List.of(entry.getValue().get(i).getX(), entry.getValue().get(i).getY(), entry.getValue().get(i).getZ()));
+                    nbt.putIntArray("BlockPos" + blockCount + "" + i, new int[] { entry.getValue().get(i).getX(), entry.getValue().get(i).getY(), entry.getValue().get(i).getZ() });
                 }
                 blockCount++;
             }
         }
-        nbt.putIntArray("BossPos", List.of(this.bossBlockPos.getX(), this.bossBlockPos.getY(), this.bossBlockPos.getZ()));
-        nbt.putIntArray("BossLootPos", List.of(this.bossLootBlockPos.getX(), this.bossLootBlockPos.getY(), this.bossLootBlockPos.getZ()));
+        nbt.putIntArray("BossPos", new int[] { this.bossBlockPos.getX(), this.bossBlockPos.getY(), this.bossBlockPos.getZ() });
+        nbt.putIntArray("BossLootPos", new int[] { this.bossLootBlockPos.getX(), this.bossLootBlockPos.getY(), this.bossLootBlockPos.getZ() });
 
         nbt.putInt("ChestListSize", this.chestPosList.size());
         if (!this.chestPosList.isEmpty()) {
             for (int i = 0; i < this.chestPosList.size(); i++) {
-                nbt.putIntArray("ChestPos" + i, List.of(this.chestPosList.get(i).getX(), this.chestPosList.get(i).getY(), this.chestPosList.get(i).getZ()));
+                nbt.putIntArray("ChestPos" + i, new int[] { this.chestPosList.get(i).getX(), this.chestPosList.get(i).getY(), this.chestPosList.get(i).getZ() });
             }
         }
 
         nbt.putInt("ExitListSize", this.exitPosList.size());
         if (!this.exitPosList.isEmpty()) {
             for (int i = 0; i < this.exitPosList.size(); i++) {
-                nbt.putIntArray("ExitPos" + i, List.of(this.exitPosList.get(i).getX(), this.exitPosList.get(i).getY(), this.exitPosList.get(i).getZ()));
+                nbt.putIntArray("ExitPos" + i, new int[] { this.exitPosList.get(i).getX(), this.exitPosList.get(i).getY(), this.exitPosList.get(i).getZ() });
             }
         }
 
@@ -233,7 +236,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
             int count = 0;
             while (iterator.hasNext()) {
                 Entry<BlockPos, Integer> entry = iterator.next();
-                nbt.putIntArray("SpawnerPos" + count, List.of(entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue()));
+                nbt.putIntArray("SpawnerPos" + count, new int[] { entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue() });
                 count++;
             }
         }
@@ -244,7 +247,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
             int count = 0;
             while (iterator.hasNext()) {
                 Entry<BlockPos, Integer> entry = iterator.next();
-                nbt.putIntArray("ReplacePos" + count, List.of(entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue()));
+                nbt.putIntArray("ReplacePos" + count, new int[] { entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue() });
                 count++;
             }
         }
@@ -255,7 +258,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
             int count = 0;
             while (iterator.hasNext()) {
                 Entry<BlockPos, Integer> entry = iterator.next();
-                nbt.putIntArray("MovingPos" + count, List.of(entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue()));
+                nbt.putIntArray("MovingPos" + count, new int[] { entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue() });
                 count++;
             }
         }
@@ -267,7 +270,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
             while (iterator.hasNext()) {
                 Entry<BlockPos, Powered> entry = iterator.next();
                 int isPowered = entry.getValue().getPowered() ? 1 : 0;
-                nbt.putIntArray("PoweredPos" + count, List.of(entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue().getBlockId(), isPowered, entry.getValue().getFacing(), entry.getValue().getBlockFacing()));
+                nbt.putIntArray("PoweredPos" + count, new int[] { entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue().getBlockId(), isPowered, entry.getValue().getFacing(), entry.getValue().getBlockFacing() });
                 count++;
             }
         }
@@ -275,14 +278,14 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
         nbt.putInt("DungeonEdgeSize", this.dungeonEdgeList.size());
         if (!this.dungeonEdgeList.isEmpty()) {
             for (int i = 0; i < this.dungeonEdgeList.size() / 3; i++) {
-                nbt.putIntArray("DungeonEdge" + i, List.of(this.dungeonEdgeList.get(3 * i), this.dungeonEdgeList.get(1 + 3 * i), this.dungeonEdgeList.get(2 + 3 * i)));
+                nbt.putIntArray("DungeonEdge" + i, new int[] { this.dungeonEdgeList.get(3 * i), this.dungeonEdgeList.get(1 + 3 * i), this.dungeonEdgeList.get(2 + 3 * i) });
             }
         }
 
         nbt.putInt("GateListSize", this.gatePosList.size());
         if (!this.gatePosList.isEmpty()) {
             for (int i = 0; i < this.gatePosList.size(); i++) {
-                nbt.putIntArray("GatePos" + i, List.of(this.gatePosList.get(i).getX(), this.gatePosList.get(i).getY(), this.gatePosList.get(i).getZ()));
+                nbt.putIntArray("GatePos" + i, new int[] { this.gatePosList.get(i).getX(), this.gatePosList.get(i).getY(), this.gatePosList.get(i).getZ() });
             }
         }
     }
@@ -380,7 +383,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
         List<String> difficulties = new ArrayList<String>();
         Map<String, List<ItemStack>> possibleLoot = new HashMap<>();
         Map<String, List<ItemStack>> requiredItemStacks = new HashMap<>();
-        Optional<ResourceLocation> backgroundId = Optional.empty();
+        Optional<Identifier> backgroundId = Optional.empty();
 
         int requiredLevel = 0;
         boolean allowRespawn = false;
@@ -390,7 +393,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
         boolean allowElytra = false;
         if (this.getDungeon() instanceof Dungeon dungeon) {
             difficulties = dungeon.getDifficultyList();
-            possibleLoot = DungeonHelper.getPossibleLootItemStackMap(dungeon, player.getServer());
+            possibleLoot = DungeonHelper.getPossibleLootItemStackMap(dungeon, player.level().getServer());
             requiredItemStacks = DungeonHelper.getRequiredItemStackList(dungeon);
             backgroundId = Optional.ofNullable(dungeon.getBackgroundId());
             requiredLevel = dungeon.getRequiredLevel();
@@ -537,7 +540,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Exte
                 iterator.remove();
             } else if (player.level() != world || player.isDeadOrDying() || !player.blockPosition().closerThan(this.getBlockPos(), MAX_WAITING_DISTANCE)) {
                 iterator.remove();
-                player.displayClientMessage(Component.translatable("text.dungeonz.dungeon_queue_left"), false);
+                player.sendSystemMessage(Component.translatable("text.dungeonz.dungeon_queue_left"), false);
             }
         }
         if (this.waitingUuids.isEmpty()) {

@@ -6,6 +6,7 @@ import net.dungeonz.util.DungeonHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -15,6 +16,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import java.util.function.Predicate;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -32,8 +35,8 @@ public abstract class PlayerEntityMixin extends LivingEntity {
         super(entityType, world);
     }
 
-    @Inject(method = "dropEquipment", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z"), cancellable = true)
-    protected void dropInventoryMixin(CallbackInfo info) {
+    @Inject(method = "dropEquipment", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/gamerules/GameRules;get(Lnet/minecraft/world/level/gamerules/GameRule;)Ljava/lang/Object;"), cancellable = true)
+    protected void dropInventoryMixin(ServerLevel level, CallbackInfo info) {
         if (!this.level().isClientSide() && !this.isCreative() && this.level().dimension() == DimensionInit.DUNGEON_WORLD) {
             Dungeon dungeon = DungeonHelper.getCurrentDungeon((ServerPlayer) (Object) this);
             if (dungeon != null && dungeon.isKeepInventory()) {
@@ -61,11 +64,11 @@ public abstract class PlayerEntityMixin extends LivingEntity {
     }
 
     @Override
-    public boolean randomTeleport(double x, double y, double z, boolean particleEffects) {
+    public boolean randomTeleport(double x, double y, double z, boolean particleEffects, Predicate<BlockState> isInvalidPosition) {
         if (this.level().dimension() == DimensionInit.DUNGEON_WORLD) {
             return false;
         }
-        return super.randomTeleport(x, y, z, particleEffects);
+        return super.randomTeleport(x, y, z, particleEffects, isInvalidPosition);
     }
 
     @Override

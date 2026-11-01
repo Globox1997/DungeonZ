@@ -5,8 +5,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.codec.ByteBufCodecs;
+import java.util.HashMap;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import java.util.List;
 import java.util.Map;
@@ -15,19 +19,24 @@ import java.util.UUID;
 
 public record DungeonPortalPacket(String dungeonType, BlockPos blockPos, List<UUID> playerUuids, List<UUID> deadPlayerUuids, List<String> difficulties, Map<String, List<ItemStack>> possibleLoot,
                                   Map<String, List<ItemStack>> requiredItemStacks, int maxGroupSize, int minGroupSize, int waitingPlayerCount, int requiredLevel, int cooldownTime, String difficulty,
-                                  boolean allowEnderPearl, boolean allowPositiveEffects, boolean allowElytra, boolean allowRespawn, boolean keepInventory, boolean privateGroup, Optional<ResourceLocation> backgroundId)
+                                  boolean allowEnderPearl, boolean allowPositiveEffects, boolean allowElytra, boolean allowRespawn, boolean keepInventory, boolean privateGroup, Optional<Identifier> backgroundId)
         implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<DungeonPortalPacket> PACKET_ID = new CustomPacketPayload.Type<>(DungeonzMain.identifierOf("dungeon_portal_packet"));
 
+    private static final StreamCodec<ByteBuf, List<UUID>> UUID_LIST_CODEC = UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list());
+    private static final StreamCodec<ByteBuf, List<String>> STRING_LIST_CODEC = ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list());
+    private static final StreamCodec<RegistryFriendlyByteBuf, Map<String, List<ItemStack>>> ITEM_MAP_CODEC = ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8,
+            ItemStack.OPTIONAL_LIST_STREAM_CODEC);
+
     public static final StreamCodec<RegistryFriendlyByteBuf, DungeonPortalPacket> PACKET_CODEC = StreamCodec.ofMember((value, buf) -> {
         buf.writeUtf(value.dungeonType);
         buf.writeBlockPos(value.blockPos);
-        buf.writeCollection(value.playerUuids, (buffer, uuid) -> buffer.writeUUID(uuid));
-        buf.writeCollection(value.deadPlayerUuids, (buffer, uuid) -> buffer.writeUUID(uuid));
-        buf.writeCollection(value.difficulties, FriendlyByteBuf::writeUtf);
-        buf.writeMap(value.possibleLoot, FriendlyByteBuf::writeUtf, (buffer, stacks) -> ItemStack.LIST_STREAM_CODEC.encode(buf, stacks));
-        buf.writeMap(value.requiredItemStacks, FriendlyByteBuf::writeUtf, (buffer, stacks) -> ItemStack.LIST_STREAM_CODEC.encode(buf, stacks));
+        UUID_LIST_CODEC.encode(buf, value.playerUuids);
+        UUID_LIST_CODEC.encode(buf, value.deadPlayerUuids);
+        STRING_LIST_CODEC.encode(buf, value.difficulties);
+        ITEM_MAP_CODEC.encode(buf, value.possibleLoot);
+        ITEM_MAP_CODEC.encode(buf, value.requiredItemStacks);
         buf.writeInt(value.maxGroupSize);
         buf.writeInt(value.minGroupSize);
         buf.writeInt(value.waitingPlayerCount);
@@ -40,13 +49,13 @@ public record DungeonPortalPacket(String dungeonType, BlockPos blockPos, List<UU
         buf.writeBoolean(value.allowRespawn);
         buf.writeBoolean(value.keepInventory);
         buf.writeBoolean(value.privateGroup);
-        buf.writeOptional(value.backgroundId, FriendlyByteBuf::writeResourceLocation);
+        buf.writeOptional(value.backgroundId, FriendlyByteBuf::writeIdentifier);
 
-    }, buf -> new DungeonPortalPacket(buf.readUtf(), buf.readBlockPos(), buf.readList((buffer) -> FriendlyByteBuf.readUUID(buffer)), buf.readList((buffer) -> FriendlyByteBuf.readUUID(buffer)),
-            buf.readList(FriendlyByteBuf::readUtf), buf.readMap(FriendlyByteBuf::readUtf, (bufx) -> ItemStack.LIST_STREAM_CODEC.decode(buf)),
-            buf.readMap(FriendlyByteBuf::readUtf, (bufx) -> ItemStack.LIST_STREAM_CODEC.decode(buf)), buf.readInt(),
+    }, buf -> new DungeonPortalPacket(buf.readUtf(), buf.readBlockPos(), UUID_LIST_CODEC.decode(buf), UUID_LIST_CODEC.decode(buf),
+            STRING_LIST_CODEC.decode(buf), ITEM_MAP_CODEC.decode(buf),
+            ITEM_MAP_CODEC.decode(buf), buf.readInt(),
             buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readUtf(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
-            buf.readOptional(FriendlyByteBuf::readResourceLocation)));
+            buf.readOptional(FriendlyByteBuf::readIdentifier)));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

@@ -9,11 +9,16 @@ import net.dungeonz.block.entity.DungeonPortalEntity;
 import net.dungeonz.block.entity.DungeonSpawnerEntity;
 import net.dungeonz.block.screen.DungeonPortalScreenHandler;
 import net.dungeonz.network.packet.DungeonPortalPacket;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
+import java.util.function.Function;
+
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -25,9 +30,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public class BlockInit {
 
-    public static final Block DUNGEON_PORTAL = register("dungeon_portal", new DungeonPortalBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.END_PORTAL)));
-    public static final Block DUNGEON_SPAWNER = register("dungeon_spawner", new DungeonSpawnerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SPAWNER)));
-    public static final Block DUNGEON_GATE = register("dungeon_gate", new DungeonGateBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BEDROCK).noOcclusion()));
+    public static final Block DUNGEON_PORTAL = register("dungeon_portal", DungeonPortalBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.END_PORTAL));
+    public static final Block DUNGEON_SPAWNER = register("dungeon_spawner", DungeonSpawnerBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.SPAWNER));
+    public static final Block DUNGEON_GATE = register("dungeon_gate", DungeonGateBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.BEDROCK).noOcclusion());
 
     public static BlockEntityType<DungeonPortalEntity> DUNGEON_PORTAL_ENTITY;
     public static BlockEntityType<DungeonSpawnerEntity> DUNGEON_SPAWNER_ENTITY;
@@ -35,27 +40,29 @@ public class BlockInit {
 
     //  public static final ScreenHandlerType<DungeonPortalScreenHandler> PORTAL = new ExtendedScreenHandlerType<>(DungeonPortalScreenHandler::new);
 
-    public static final MenuType<DungeonPortalScreenHandler> PORTAL = new ExtendedScreenHandlerType<DungeonPortalScreenHandler, DungeonPortalPacket>(
+    public static final MenuType<DungeonPortalScreenHandler> PORTAL = new ExtendedMenuType<DungeonPortalScreenHandler, DungeonPortalPacket>(
             (syncId, playerInventory, buf) -> new DungeonPortalScreenHandler(syncId, playerInventory, buf), DungeonPortalPacket.PACKET_CODEC);
 
-    private static Block register(String id, Block block) {
-        return register(DungeonzMain.identifierOf(id), block);
-    }
+    private static Block register(String id, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties properties) {
+        Identifier identifier = DungeonzMain.identifierOf(id);
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, identifier);
+        Block block = Registry.register(BuiltInRegistries.BLOCK, blockKey, factory.apply(properties.setId(blockKey)));
 
-    private static Block register(ResourceLocation id, Block block) {
-        Item item = Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(block, new Item.Properties().rarity(Rarity.EPIC)));
-        ItemGroupEvents.modifyEntriesEvent(ItemInit.DUNGEONZ_ITEM_GROUP).register(entries -> entries.accept(item));
-
-        return Registry.register(BuiltInRegistries.BLOCK, id, block);
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, identifier);
+        Item item = Registry.register(BuiltInRegistries.ITEM, itemKey, new BlockItem(block, new Item.Properties().rarity(Rarity.EPIC).setId(itemKey).useBlockDescriptionPrefix()));
+        CreativeModeTabEvents.modifyOutputEvent(ItemInit.DUNGEONZ_ITEM_GROUP).register(output -> output.accept(item));
+        return block;
     }
 
     public static void init() {
         DUNGEON_PORTAL_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, DungeonzMain.identifierOf("dungeon_portal_entity"),
-                BlockEntityType.Builder.of(DungeonPortalEntity::new, DUNGEON_PORTAL).build(null));
+                FabricBlockEntityTypeBuilder.create(DungeonPortalEntity::new, DUNGEON_PORTAL).build());
+        // Only operators may place a dungeon spawner with custom block entity data
         DUNGEON_SPAWNER_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, DungeonzMain.identifierOf("dungeon_spawner_entity"),
-                BlockEntityType.Builder.of(DungeonSpawnerEntity::new, DUNGEON_SPAWNER).build(null));
-        DUNGEON_GATE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, DungeonzMain.identifierOf("dungeon_gate_entity"), BlockEntityType.Builder.of(DungeonGateEntity::new, DUNGEON_GATE).build(null));
+                FabricBlockEntityTypeBuilder.create(DungeonSpawnerEntity::new, DUNGEON_SPAWNER).canPotentiallyExecuteCommands(true).build());
+        DUNGEON_GATE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, DungeonzMain.identifierOf("dungeon_gate_entity"),
+                FabricBlockEntityTypeBuilder.create(DungeonGateEntity::new, DUNGEON_GATE).build());
 
-        Registry.register(BuiltInRegistries.MENU, "dungeonz:portal", PORTAL);
+        Registry.register(BuiltInRegistries.MENU, DungeonzMain.identifierOf("portal"), PORTAL);
     }
 }

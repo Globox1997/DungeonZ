@@ -4,7 +4,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
@@ -23,7 +23,7 @@ public class InventoryHelper {
             return;
         }
         inventory.clearContent();
-        LootTable lootTable = server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.parse(lootTableString)));
+        LootTable lootTable = server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse(lootTableString)));
         LootParams.Builder builder = new LootParams.Builder(world).withParameter(LootContextParams.ORIGIN, new Vec3(pos.getX(), pos.getY(), pos.getZ()));
         lootTable.fill(inventory, builder.create(LootContextParamSets.CHEST), world.getRandom().nextLong());
     }
@@ -34,9 +34,9 @@ public class InventoryHelper {
         }
         for (ItemStack requiredItemStack : requiredItemStacks) {
             int requiredCount = requiredItemStack.getCount();
-            for (int u = 0; u < playerInventory.items.size(); u++) {
-                if (ItemStack.isSameItem(playerInventory.items.get(u), requiredItemStack)) {
-                    requiredCount -= playerInventory.items.get(u).getCount();
+            for (int u = 0; u < playerInventory.getNonEquipmentItems().size(); u++) {
+                if (ItemStack.isSameItem(playerInventory.getNonEquipmentItems().get(u), requiredItemStack)) {
+                    requiredCount -= playerInventory.getNonEquipmentItems().get(u).getCount();
                     if (requiredCount <= 0) {
                         break;
                     }
@@ -53,14 +53,14 @@ public class InventoryHelper {
         if (!requiredItemStacks.isEmpty() && !playerInventory.player.isCreative()) {
             for (ItemStack requiredItemStack : requiredItemStacks) {
                 int requiredCount = requiredItemStack.getCount();
-                for (int u = 0; u < playerInventory.items.size(); u++) {
-                    if (ItemStack.isSameItem(playerInventory.items.get(u), requiredItemStack)) {
-                        if (playerInventory.items.get(u).getCount() >= requiredCount) {
-                            playerInventory.items.get(u).shrink(requiredCount);
+                for (int u = 0; u < playerInventory.getNonEquipmentItems().size(); u++) {
+                    if (ItemStack.isSameItem(playerInventory.getNonEquipmentItems().get(u), requiredItemStack)) {
+                        if (playerInventory.getNonEquipmentItems().get(u).getCount() >= requiredCount) {
+                            playerInventory.getNonEquipmentItems().get(u).shrink(requiredCount);
                             break;
                         }
-                        requiredCount -= playerInventory.items.get(u).getCount();
-                        playerInventory.items.get(u).setCount(0);
+                        requiredCount -= playerInventory.getNonEquipmentItems().get(u).getCount();
+                        playerInventory.getNonEquipmentItems().get(u).setCount(0);
 
                         if (requiredCount <= 0) {
                             break;

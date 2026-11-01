@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-
 import net.dungeonz.DungeonzMain;
 import net.dungeonz.init.DimensionInit;
 import net.dungeonz.network.DungeonClientPacket;
@@ -17,12 +15,13 @@ import net.levelz.access.LevelManagerAccess;
 import net.levelz.level.LevelManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,23 +35,21 @@ import net.partyaddon.group.GroupManager;
 @Environment(EnvType.CLIENT)
 public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalScreenHandler> implements ContainerListener {
 
-    private static final ResourceLocation ICONS = ResourceLocation.parse("dungeonz:textures/gui/dungeon_icons.png");
+    private static final Identifier ICONS = Identifier.parse("dungeonz:textures/gui/dungeon_icons.png");
     private static final Component JOIN = Component.translatable("dungeon.task.join");
     private static final Component LEAVE = Component.translatable("dungeon.task.leave");
     private static final ItemStack INFO_ITEMSTACK = new ItemStack(Items.CREEPER_BANNER_PATTERN);
 
-    private final ResourceLocation texture;
+    private final Identifier texture;
     public DungeonDifficultyButton difficultyButton;
     private DungeonButton dungeonButton;
     private DungeonSliderButton privateButton;
     private final Player playerEntity;
 
     public DungeonPortalScreen(DungeonPortalScreenHandler handler, Inventory inventory, Component title) {
-        super(handler, inventory, title);
+        super(handler, inventory, title, 256, 222);
         this.playerEntity = inventory.player;
-        texture = handler.getBackgroundId() != null ? handler.getBackgroundId() : ResourceLocation.parse("dungeonz:textures/gui/dungeon_portal.png");
-        this.imageWidth = 256;
-        this.imageHeight = 222;
+        texture = handler.getBackgroundId() != null ? handler.getBackgroundId() : Identifier.parse("dungeonz:textures/gui/dungeon_portal.png");
     }
 
     @Override
@@ -134,7 +131,7 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
 
     private Component getPlayerName(UUID playerId, int length, int substringLength) {
         if (this.minecraft.getConnection().getPlayerInfo(playerId) != null) {
-            String playerName = this.minecraft.getConnection().getPlayerInfo(playerId).getProfile().getName();
+            String playerName = this.minecraft.getConnection().getPlayerInfo(playerId).getProfile().name();
             if (this.minecraft.font.width(playerName) > length && substringLength != 0) {
                 playerName = playerName.substring(0, substringLength) + "..";
             }
@@ -149,19 +146,19 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         // Title
-        context.drawString(this.font, this.title, this.leftPos + this.imageWidth / 2 - this.font.width(this.title) / 2, this.topPos + 8, 0x404040, false);
+        context.text(this.font, this.title, this.leftPos + this.imageWidth / 2 - this.font.width(this.title) / 2, this.topPos + 8, 0xFF404040, false);
 
         // Dungeon player list
         int k = this.topPos + 37;
-        context.drawString(this.font,
+        context.text(this.font,
                 Component.translatable("text.dungeonz.player_list",
                         this.menu.getDungeonPortalEntity().getDungeonPlayerUuids().size() + this.menu.getDungeonPortalEntity().getDeadDungeonPlayerUUIDs().size(),
                         this.menu.getDungeonPortalEntity().getMaxGroupSize()),
-                this.leftPos + 8, this.topPos + 24, 0x3F3F3F, false);
+                this.leftPos + 8, this.topPos + 24, 0xFF3F3F3F, false);
         for (int i = 0; i < this.menu.getDungeonPortalEntity().getDungeonPlayerUuids().size() && i < 13; i++) {
             String playerName = getPlayerName(this.menu.getDungeonPortalEntity().getDungeonPlayerUuids().get(i), 102, 15).getString();
             if (i == 12) {
@@ -171,45 +168,45 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
                     for (int u = 12; u < this.menu.getDungeonPortalEntity().getDungeonPlayerUuids().size(); u++) {
                         otherPlayerNames.add(getPlayerName(this.menu.getDungeonPortalEntity().getDungeonPlayerUuids().get(u), 102, 15));
                     }
-                    context.renderComponentTooltip(this.font, otherPlayerNames, mouseX, mouseY);
+                    context.setComponentTooltipForNextFrame(this.font, otherPlayerNames, mouseX, mouseY);
                 }
             }
-            context.drawString(this.font, playerName, this.leftPos + 13, k, 0xFFFFFF, false);
+            context.text(this.font, playerName, this.leftPos + 13, k, 0xFFFFFFFF, false);
             k += 13;
         }
         // Required items
-        context.drawString(this.font, Component.translatable("text.dungeonz.required"), this.leftPos + 139, this.topPos + 81, 0x3F3F3F, false);
-        context.blit(ICONS, this.leftPos + 142 + this.font.width(Component.translatable("text.dungeonz.required")), this.topPos + 78,
-                52 + (InventoryHelper.hasRequiredItemStacks(this.playerEntity.getInventory(), this.menu.getRequiredItemStacks().get(this.menu.getDungeonPortalEntity().getDifficulty())) ? 0 : 14), 0, 14, 14);
+        context.text(this.font, Component.translatable("text.dungeonz.required"), this.leftPos + 139, this.topPos + 81, 0xFF3F3F3F, false);
+        context.blit(RenderPipelines.GUI_TEXTURED, ICONS, this.leftPos + 142 + this.font.width(Component.translatable("text.dungeonz.required")), this.topPos + 78,
+                52 + (InventoryHelper.hasRequiredItemStacks(this.playerEntity.getInventory(), this.menu.getRequiredItemStacks().get(this.menu.getDungeonPortalEntity().getDifficulty())) ? 0 : 14), 0, 14, 14, 256, 256);
 
         if (!this.menu.getRequiredItemStacks().get(this.menu.getDungeonPortalEntity().getDifficulty()).isEmpty()) {
             int l = 0;
 
             for (ItemStack stack : this.menu.getRequiredItemStacks().get(this.menu.getDungeonPortalEntity().getDifficulty())) {
-                context.renderItem(stack, this.leftPos + 144 + l, this.topPos + 93);
-                context.renderItemDecorations(this.font, stack, this.leftPos + 144 + l, this.topPos + 93);
+                context.item(stack, this.leftPos + 144 + l, this.topPos + 93);
+                context.itemDecorations(this.font, stack, this.leftPos + 144 + l, this.topPos + 93);
                 if (this.isHovering(144 + l, 93, 16, 16, mouseX, mouseY)) {
-                    context.renderTooltip(this.font, stack.getHoverName(), mouseX, mouseY);
+                    context.setTooltipForNextFrame(stack.getHoverName(), mouseX, mouseY);
                 }
                 l += 18;
             }
         } else {
-            context.drawString(this.font, Component.translatable("text.dungeonz.nothing_required"), this.leftPos + 144, this.topPos + 93, 0x3F3F3F, false);
+            context.text(this.font, Component.translatable("text.dungeonz.nothing_required"), this.leftPos + 144, this.topPos + 93, 0xFF3F3F3F, false);
         }
 
         // Possible loot
-        context.drawString(this.font, Component.translatable("text.dungeonz.possible"), this.leftPos + 139, this.topPos + 115, 0x3F3F3F, false);
+        context.text(this.font, Component.translatable("text.dungeonz.possible"), this.leftPos + 139, this.topPos + 115, 0xFF3F3F3F, false);
         if (this.menu.getPossibleLootDifficultyItemStackMap().size() > 0 && this.menu.getPossibleLootDifficultyItemStackMap().containsKey(this.menu.getDungeonPortalEntity().getDifficulty())
                 && this.menu.getPossibleLootDifficultyItemStackMap().get(this.menu.getDungeonPortalEntity().getDifficulty()).size() > 0) {
             int l = 0;
             int o = 0;
             for (int i = 0; i < this.menu.getPossibleLootDifficultyItemStackMap().get(this.menu.getDungeonPortalEntity().getDifficulty()).size() && i < 10; i++) {
-                context.renderItem(this.menu.getPossibleLootDifficultyItemStackMap().get(this.menu.getDungeonPortalEntity().getDifficulty()).get(i), this.leftPos + 144 + l, this.topPos + o + 127);
-                context.renderItemDecorations(this.font, this.menu.getPossibleLootDifficultyItemStackMap().get(this.menu.getDungeonPortalEntity().getDifficulty()).get(i), this.leftPos + 144 + l,
+                context.item(this.menu.getPossibleLootDifficultyItemStackMap().get(this.menu.getDungeonPortalEntity().getDifficulty()).get(i), this.leftPos + 144 + l, this.topPos + o + 127);
+                context.itemDecorations(this.font, this.menu.getPossibleLootDifficultyItemStackMap().get(this.menu.getDungeonPortalEntity().getDifficulty()).get(i), this.leftPos + 144 + l,
                         this.topPos + o + 127);
 
                 if (this.isHovering(144 + l, o + 127, 16, 16, mouseX, mouseY)) {
-                    context.renderTooltip(this.font, this.menu.getPossibleLootDifficultyItemStackMap().get(this.menu.getDungeonPortalEntity().getDifficulty()).get(i).getHoverName(), mouseX,
+                    context.setTooltipForNextFrame(this.menu.getPossibleLootDifficultyItemStackMap().get(this.menu.getDungeonPortalEntity().getDifficulty()).get(i).getHoverName(), mouseX,
                             mouseY);
                 }
                 l += 18;
@@ -219,20 +216,20 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
                 }
             }
         }
-        context.drawString(this.font, Component.translatable("dungeonz.difficulty"), this.leftPos + 139, this.topPos + 24, 0x3F3F3F, false);
-        context.drawString(this.font, Component.translatable("text.dungeonz.private"), this.leftPos + 169, this.topPos + 65, 0x3F3F3F, false);
+        context.text(this.font, Component.translatable("dungeonz.difficulty"), this.leftPos + 139, this.topPos + 24, 0xFF3F3F3F, false);
+        context.text(this.font, Component.translatable("text.dungeonz.private"), this.leftPos + 169, this.topPos + 65, 0xFF3F3F3F, false);
         // Min group size
         if (this.menu.getDungeonPortalEntity().getDungeonPlayerCount() <= 0 && this.menu.getDungeonPortalEntity().getMinGroupSize() > 1) {
-            context.drawString(this.font, Component.translatable("text.dungeonz.waiting_player_list", this.menu.getWaitingGroupSize(), this.menu.getDungeonPortalEntity().getMinGroupSize()),
-                    this.leftPos + 139, this.topPos + 167, 0x3F3F3F, false);
+            context.text(this.font, Component.translatable("text.dungeonz.waiting_player_list", this.menu.getWaitingGroupSize(), this.menu.getDungeonPortalEntity().getMinGroupSize()),
+                    this.leftPos + 139, this.topPos + 167, 0xFF3F3F3F, false);
         }
         // LevelZ
         if (DungeonzMain.isLevelZLoaded) {
-            context.drawString(this.font, Component.translatable("text.dungeonz.required_level", this.menu.getRequiredLevel()), this.leftPos + 139, this.topPos + 180, 0x3F3F3F, false);
+            context.text(this.font, Component.translatable("text.dungeonz.required_level", this.menu.getRequiredLevel()), this.leftPos + 139, this.topPos + 180, 0xFF3F3F3F, false);
         }
         // Information
         if (this.isHovering(230, 6, 20, 18, mouseX, mouseY)) {
-            context.blit(ICONS, this.leftPos + 230, this.topPos+6, 20, 84, 20, 18);
+            context.blit(RenderPipelines.GUI_TEXTURED, ICONS, this.leftPos + 230, this.topPos+6, 20, 84, 20, 18, 256, 256);
 
             List<Component> dungeonInfo = new ArrayList<>();
             dungeonInfo.add(Component.translatable("dungeonz.dungeon.info"));
@@ -254,27 +251,21 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
             dungeonInfo.add(Component.translatable("dungeonz.dungeon.info.elytra" + (this.menu.isAllowElytra() ? "" : ".disabled")));
 
 
-            context.renderComponentTooltip(this.font, dungeonInfo, mouseX, mouseY);
+            context.setComponentTooltipForNextFrame(this.font, dungeonInfo, mouseX, mouseY);
         } else {
-            context.blit(ICONS, this.leftPos + 230, this.topPos+6, 0, 84, 20, 18);
+            context.blit(RenderPipelines.GUI_TEXTURED, ICONS, this.leftPos + 230, this.topPos+6, 0, 84, 20, 18, 256, 256);
         }
-        context.renderItem(INFO_ITEMSTACK,this.leftPos + 232, this.topPos+7);
-
-        this.renderTooltip(context, mouseX, mouseY);
+        context.item(INFO_ITEMSTACK, this.leftPos + 232, this.topPos + 7);
     }
 
     @Override
-    protected void renderBg(GuiGraphics context, float delta, int mouseX, int mouseY) {
-        context.blit(texture, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractBackground(context, mouseX, mouseY, delta);
+        context.blit(RenderPipelines.GUI_TEXTURED, texture, this.leftPos, this.topPos, 0.0F, 0.0F, this.imageWidth, this.imageHeight, 256, 256);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics context, int mouseX, int mouseY) {
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(mouseX, mouseY, button);
+    protected void extractLabels(GuiGraphicsExtractor context, int mouseX, int mouseY) {
     }
 
     @Override
@@ -292,17 +283,17 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
         }
 
         @Override
-        public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
             int j = 20;
             if (!this.active) {
                 j = 0;
             } else if (this.isHovered()) {
                 j = 40;
             }
-            context.blit(ICONS, this.getX(), this.getY(), 0, j, this.width, this.height);
+            context.blit(RenderPipelines.GUI_TEXTURED, ICONS, this.getX(), this.getY(), 0, j, this.width, this.height, 256, 256);
 
             int o = this.active ? 0xFFFFFF : 0xA0A0A0;
-            context.drawCenteredString(font, this.getMessage(), this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, o | Mth.ceil(this.alpha * 255.0f) << 24);
+            context.centeredText(font, this.getMessage(), this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, o | Mth.ceil(this.alpha * 255.0f) << 24);
 
             if (!this.active && this.isHovered()) {
                 Component text = null;
@@ -328,7 +319,7 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
                     }
                 }
                 if (text != null) {
-                    context.renderTooltip(font, text, mouseX, mouseY);
+                    context.setTooltipForNextFrame(text, mouseX, mouseY);
                 }
             }
         }
@@ -337,8 +328,8 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
 
     public class DungeonDifficultyButton extends Button {
         private Component text;
-        private static final WidgetSprites TEXTURES = new WidgetSprites(ResourceLocation.withDefaultNamespace("widget/button"), ResourceLocation.withDefaultNamespace("widget/button_disabled"),
-                ResourceLocation.withDefaultNamespace("widget/button_highlighted"));
+        private static final WidgetSprites TEXTURES = new WidgetSprites(Identifier.withDefaultNamespace("widget/button"), Identifier.withDefaultNamespace("widget/button_disabled"),
+                Identifier.withDefaultNamespace("widget/button_highlighted"));
 
         public DungeonDifficultyButton(int x, int y, Component text, Button.OnPress onPress) {
             super(x, y, 60, 20, text, onPress, DEFAULT_NARRATION);
@@ -350,20 +341,13 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
         }
 
         @Override
-        public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
             Minecraft minecraftClient = Minecraft.getInstance();
             Font textRenderer = minecraftClient.font;
 
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, this.alpha);
-
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableDepthTest();
-
-            context.blitSprite(TEXTURES.get(this.active, this.isHoveredOrFocused()), this.getX(), this.getY(), this.getWidth(), this.getHeight());
+            context.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURES.get(this.active, this.isHoveredOrFocused()), this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.alpha);
             int j = this.active ? 0xFFFFFF : 0xA0A0A0;
-            context.drawCenteredString(textRenderer, this.text, this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, j | Mth.ceil(this.alpha * 255.0f) << 24);
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+            context.centeredText(textRenderer, this.text, this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, j | Mth.ceil(this.alpha * 255.0f) << 24);
         }
 
     }
@@ -384,11 +368,7 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
         }
 
         @Override
-        public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableDepthTest();
+        protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
             int i = 60;
             if (this.enabled) {
                 i = 72;
@@ -399,7 +379,7 @@ public class DungeonPortalScreen extends AbstractContainerScreen<DungeonPortalSc
             } else if (this.isHovered()) {
                 j = 20;
             }
-            context.blit(ICONS, this.getX(), this.getY(), j, i, this.width, this.height);
+            context.blit(RenderPipelines.GUI_TEXTURED, ICONS, this.getX(), this.getY(), j, i, this.width, this.height, 256, 256);
         }
 
     }

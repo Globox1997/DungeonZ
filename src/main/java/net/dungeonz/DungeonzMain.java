@@ -20,7 +20,7 @@ import net.dungeonz.init.WorldInit;
 import net.dungeonz.network.DungeonServerPacket;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class DungeonzMain implements ModInitializer {
 
@@ -48,8 +48,8 @@ public class DungeonzMain implements ModInitializer {
         CommandInit.init();
     }
 
-    public static ResourceLocation identifierOf(String name) {
-        return ResourceLocation.fromNamespaceAndPath("dungeonz", name);
+    public static Identifier identifierOf(String name) {
+        return Identifier.fromNamespaceAndPath("dungeonz", name);
     }
 
 }

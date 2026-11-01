@@ -4,30 +4,28 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.dungeonz.block.entity.DungeonPortalEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.AbstractEndPortalRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.TheEndPortalRenderer;
+import net.minecraft.client.renderer.blockentity.state.EndPortalRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 
+// Renders the end portal effect on all faces of the full block
 @Environment(EnvType.CLIENT)
-public class DungeonPortalRenderer extends TheEndPortalRenderer<DungeonPortalEntity> {
+public class DungeonPortalRenderer extends AbstractEndPortalRenderer<DungeonPortalEntity, EndPortalRenderState> {
 
     public DungeonPortalRenderer(BlockEntityRendererProvider.Context ctx) {
-        super(ctx);
     }
 
     @Override
-    public void render(DungeonPortalEntity endPortalBlockEntity, float f, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i, int j) {
-        super.render(endPortalBlockEntity, f, matrixStack, vertexConsumerProvider, i, j);
+    public EndPortalRenderState createRenderState() {
+        return new EndPortalRenderState();
     }
 
     @Override
-    protected float getOffsetUp() {
-        return 1.0f;
-    }
-
-    @Override
-    protected float getOffsetDown() {
-        return 0.0f;
+    public void submit(EndPortalRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
+        submitCube(state.facesToShow, RenderTypes.endPortal(), poseStack, submitNodeCollector);
     }
 
     @Override

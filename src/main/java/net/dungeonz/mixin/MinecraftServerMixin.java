@@ -27,7 +27,7 @@ public class MinecraftServerMixin {
     @Inject(method = "updateMobSpawningFlags", at = @At("TAIL"))
     private void updateMobSpawnOptionsMixin(CallbackInfo info) {
         if (levels.get(DimensionInit.DUNGEON_WORLD) != null) {
-            levels.get(DimensionInit.DUNGEON_WORLD).setSpawnSettings(false, false);
+            levels.get(DimensionInit.DUNGEON_WORLD).setSpawnSettings(false);
         }
     }
 }

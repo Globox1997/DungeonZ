@@ -22,27 +22,27 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 public class DungeonServerPacket {
 
     public static void init() {
-        PayloadTypeRegistry.playS2C().register(DungeonInfoPacket.PACKET_ID, DungeonInfoPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(DungeonTeleportCountdownPacket.PACKET_ID, DungeonTeleportCountdownPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(DungeonSyncGatePacket.PACKET_ID, DungeonSyncGatePacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(DungeonSyncScreenPacket.PACKET_ID, DungeonSyncScreenPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(DungeonOpScreenPacket.PACKET_ID, DungeonOpScreenPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(DungeonCompassScreenPacket.PACKET_ID, DungeonCompassScreenPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(DungeonPortalPacket.PACKET_ID, DungeonPortalPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DungeonInfoPacket.PACKET_ID, DungeonInfoPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DungeonTeleportCountdownPacket.PACKET_ID, DungeonTeleportCountdownPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DungeonSyncGatePacket.PACKET_ID, DungeonSyncGatePacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DungeonSyncScreenPacket.PACKET_ID, DungeonSyncScreenPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DungeonOpScreenPacket.PACKET_ID, DungeonOpScreenPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DungeonCompassScreenPacket.PACKET_ID, DungeonCompassScreenPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DungeonPortalPacket.PACKET_ID, DungeonPortalPacket.PACKET_CODEC);
 
-        PayloadTypeRegistry.playC2S().register(DungeonDifficultyPacket.PACKET_ID, DungeonDifficultyPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playC2S().register(DungeonGroupPacket.PACKET_ID, DungeonGroupPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playC2S().register(DungeonTeleportPacket.PACKET_ID, DungeonTeleportPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playC2S().register(DungeonTypePacket.PACKET_ID, DungeonTypePacket.PACKET_CODEC);
-        PayloadTypeRegistry.playC2S().register(DungeonCompassPacket.PACKET_ID, DungeonCompassPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playC2S().register(DungeonGatePacket.PACKET_ID, DungeonGatePacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DungeonDifficultyPacket.PACKET_ID, DungeonDifficultyPacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DungeonGroupPacket.PACKET_ID, DungeonGroupPacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DungeonTeleportPacket.PACKET_ID, DungeonTeleportPacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DungeonTypePacket.PACKET_ID, DungeonTypePacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DungeonCompassPacket.PACKET_ID, DungeonCompassPacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DungeonGatePacket.PACKET_ID, DungeonGatePacket.PACKET_CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(DungeonDifficultyPacket.PACKET_ID, (payload, context) -> {
             BlockPos dungeonPortalPos = payload.portalBlockPos();
@@ -107,14 +107,14 @@ public class DungeonServerPacket {
                                 dungeonPortalEntity.setMaxGroupSize(dungeon.getMaxGroupSize());
                                 dungeonPortalEntity.setMinGroupSize(dungeon.getMinGroupSize());
                                 dungeonPortalEntity.setChanged();
-                                context.player().displayClientMessage(Component.nullToEmpty("Set dungeon type successfully!"), false);
+                                context.player().sendSystemMessage(Component.nullToEmpty("Set dungeon type successfully!"), false);
                                 return;
                             }
                         } else {
-                            context.player().displayClientMessage(Component.nullToEmpty("Failed to set dungeon type cause difficulty " + defaultDifficulty + " does not exist in type " + dungeonType + "!"), false);
+                            context.player().sendSystemMessage(Component.nullToEmpty("Failed to set dungeon type cause difficulty " + defaultDifficulty + " does not exist in type " + dungeonType + "!"), false);
                         }
                     } else {
-                        context.player().displayClientMessage(Component.nullToEmpty("Failed to set dungeon type cause " + dungeonType + " does not exist!"), false);
+                        context.player().sendSystemMessage(Component.nullToEmpty("Failed to set dungeon type cause " + dungeonType + " does not exist!"), false);
                     }
                 }
             });
@@ -131,7 +131,7 @@ public class DungeonServerPacket {
                         for (BlockPos blockPos : otherDungeonGatesPosList) {
                             if (context.player().level().getBlockEntity(blockPos) != null
                                     && context.player().level().getBlockEntity(blockPos) instanceof DungeonGateEntity otherDungeonGateEntity) {
-                                otherDungeonGateEntity.setBlockId(ResourceLocation.parse(blockId));
+                                otherDungeonGateEntity.setBlockId(Identifier.parse(blockId));
                                 otherDungeonGateEntity.setParticleEffectId(particleId);
                                 otherDungeonGateEntity.setUnlockItemId(unlockItemId);
                                 otherDungeonGateEntity.setChanged();
@@ -183,7 +183,7 @@ public class DungeonServerPacket {
         }
         if (dungeonGateEntity != null) {
             blockPos = dungeonGateEntity.getBlockPos();
-            blockIdOrDungeonType = BuiltInRegistries.BLOCK.getKey(dungeonGateEntity.getBlockState().getBlock()).toString();
+            blockIdOrDungeonType = BuiltInRegistries.BLOCK.getKey(dungeonGateEntity.getGateBlockState().getBlock()).toString();
             particleEffectOrDifficulty = dungeonGateEntity.getParticleEffect() != null ? BuiltInRegistries.PARTICLE_TYPE.getKey(dungeonGateEntity.getParticleEffect().getType()).toString() : "";
             unlockItem = dungeonGateEntity.getUnlockItem() != null ? BuiltInRegistries.ITEM.getKey(dungeonGateEntity.getUnlockItem()).toString() : "";
         }
@@ -201,7 +201,7 @@ public class DungeonServerPacket {
 
     public static void writeS2CSyncGatePacket(ServerPlayer serverPlayerEntity, DungeonGateEntity dungeonGateEntity, List<BlockPos> dungeonGatesPosList) {
         ServerPlayNetworking.send(serverPlayerEntity,
-                new DungeonSyncGatePacket(new HashSet<BlockPos>(dungeonGatesPosList), BuiltInRegistries.BLOCK.getKey(dungeonGateEntity.getBlockState().getBlock()).toString(),
+                new DungeonSyncGatePacket(new HashSet<BlockPos>(dungeonGatesPosList), BuiltInRegistries.BLOCK.getKey(dungeonGateEntity.getGateBlockState().getBlock()).toString(),
                         dungeonGateEntity.getParticleEffect() != null ? BuiltInRegistries.PARTICLE_TYPE.getKey(dungeonGateEntity.getParticleEffect().getType()).toString() : "",
                         dungeonGateEntity.getUnlockItem() != null ? BuiltInRegistries.ITEM.getKey(dungeonGateEntity.getUnlockItem()).toString() : ""));
     }

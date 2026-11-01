@@ -61,16 +61,16 @@ public class ServerPlayerInteractionManagerMixin {
         }
     }
 
-    @Inject(method = "useItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayerGameMode;isCreative()Z"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
-    private void interactBlockMixin(ServerPlayer player, Level world, ItemStack stack, InteractionHand hand, BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> info, BlockPos blockPos,
-            BlockState blockState, boolean bl, boolean bl2, ItemStack itemStack, UseOnContext itemUsageContext) {
+    @Inject(method = "useItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;"), cancellable = true)
+    private void interactBlockMixin(ServerPlayer player, Level world, ItemStack stack, InteractionHand hand, BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> info) {
+        BlockPos placePos = hitResult.getBlockPos().relative(hitResult.getDirection());
         if (world.dimension() == DimensionInit.DUNGEON_WORLD && !player.isCreative() && stack.getItem() instanceof BlockItem) {
             if (DungeonHelper.getCurrentDungeon(player) != null) {
                 if (!DungeonHelper.getCurrentDungeon(player).getplaceableBlockIdList().contains(BuiltInRegistries.BLOCK.getId(((BlockItem) stack.getItem()).getBlock()))) {
                     info.setReturnValue(InteractionResult.PASS);
                 } else if (DungeonHelper.getDungeonPortalEntity(player) != null) {
-                    if (!DungeonHelper.getDungeonPortalEntity(player).getReplaceBlockIdMap().containsKey(itemUsageContext.getClickedPos().relative(itemUsageContext.getClickedFace()))) {
-                        DungeonHelper.getDungeonPortalEntity(player).addReplaceBlockId(itemUsageContext.getClickedPos().relative(itemUsageContext.getClickedFace()), Blocks.AIR);
+                    if (!DungeonHelper.getDungeonPortalEntity(player).getReplaceBlockIdMap().containsKey(placePos)) {
+                        DungeonHelper.getDungeonPortalEntity(player).addReplaceBlockId(placePos, Blocks.AIR);
                         DungeonHelper.getDungeonPortalEntity(player).setChanged();
                     }
                 }

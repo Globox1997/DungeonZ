@@ -8,7 +8,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.GameNarrator;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,7 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Blocks;
 
 @Environment(EnvType.CLIENT)
@@ -45,8 +45,8 @@ public class DungeonGateOpScreen extends Screen {
     protected void init() {
         if (minecraft.level != null && minecraft.level.getBlockEntity(this.dungeonGatePos) != null && minecraft.level.getBlockEntity(this.dungeonGatePos) instanceof DungeonGateEntity) {
             DungeonGateEntity dungeonGateEntity = (DungeonGateEntity) minecraft.level.getBlockEntity(this.dungeonGatePos);
-            if (!dungeonGateEntity.getBlockState().getBlock().equals(Blocks.AIR)) {
-                defaultBlockId = BuiltInRegistries.BLOCK.getKey(dungeonGateEntity.getBlockState().getBlock()).toString();
+            if (!dungeonGateEntity.getGateBlockState().getBlock().equals(Blocks.AIR)) {
+                defaultBlockId = BuiltInRegistries.BLOCK.getKey(dungeonGateEntity.getGateBlockState().getBlock()).toString();
             }
             if (dungeonGateEntity.getParticleEffect() != null) {
 
@@ -83,34 +83,34 @@ public class DungeonGateOpScreen extends Screen {
     }
 
     @Override
-    public void resize(Minecraft client, int width, int height) {
+    public void resize(int width, int height) {
         String string = this.gateBlockIdTextFieldWidget.getValue();
         String string2 = this.gateParticleIdTextFieldWidget.getValue();
         String string3 = this.gateUnlockItemIdTextFieldWidget.getValue();
 
-        this.init(client, width, height);
+        this.init(width, height);
         this.gateBlockIdTextFieldWidget.setValue(string);
         this.gateParticleIdTextFieldWidget.setValue(string2);
         this.gateUnlockItemIdTextFieldWidget.setValue(string3);
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        context.drawString(this.font, GATE_BLOCK_ID_TEXT, this.width / 2 - 153, 40, 0xA0A0A0);
-        this.gateBlockIdTextFieldWidget.render(context, mouseX, mouseY, delta);
-        context.drawString(this.font, GATE_PARTICLE_ID_TEXT, this.width / 2 - 153, 75, 0xA0A0A0);
-        this.gateParticleIdTextFieldWidget.render(context, mouseX, mouseY, delta);
-        context.drawString(this.font, GATE_UNLOCK_ITEM_ID_TEXT, this.width / 2 - 153, 110, 0xA0A0A0);
-        this.gateUnlockItemIdTextFieldWidget.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
+        context.text(this.font, GATE_BLOCK_ID_TEXT, this.width / 2 - 153, 40, 0xFFA0A0A0);
+        this.gateBlockIdTextFieldWidget.extractRenderState(context, mouseX, mouseY, delta);
+        context.text(this.font, GATE_PARTICLE_ID_TEXT, this.width / 2 - 153, 75, 0xFFA0A0A0);
+        this.gateParticleIdTextFieldWidget.extractRenderState(context, mouseX, mouseY, delta);
+        context.text(this.font, GATE_UNLOCK_ITEM_ID_TEXT, this.width / 2 - 153, 110, 0xFFA0A0A0);
+        this.gateUnlockItemIdTextFieldWidget.extractRenderState(context, mouseX, mouseY, delta);
     }
 
     private void updateDoneButtonState() {
-        this.doneButton.active = !StringUtils.isEmpty(this.gateBlockIdTextFieldWidget.getValue()) && !BuiltInRegistries.BLOCK.get(ResourceLocation.parse(this.gateBlockIdTextFieldWidget.getValue())).equals(Blocks.AIR);
+        this.doneButton.active = !StringUtils.isEmpty(this.gateBlockIdTextFieldWidget.getValue()) && !BuiltInRegistries.BLOCK.getValue(Identifier.parse(this.gateBlockIdTextFieldWidget.getValue())).equals(Blocks.AIR);
     }
 
     private void onDone() {
-        this.minecraft.setScreen(null);
+        this.minecraft.gui.setScreen(null);
         DungeonClientPacket.writeC2SSetGateBlockPacket(minecraft, this.gateBlockIdTextFieldWidget.getValue(), this.gateParticleIdTextFieldWidget.getValue(), this.gateUnlockItemIdTextFieldWidget.getValue(),
                 this.dungeonGatePos);
     }

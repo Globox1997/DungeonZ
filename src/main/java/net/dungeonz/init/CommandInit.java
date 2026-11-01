@@ -11,9 +11,8 @@ public class CommandInit {
 
     public static void init() {
         CommandRegistrationCallback.EVENT.register((dispatcher, dedicated, environment) -> {
-            dispatcher.register((Commands.literal("dungeon").requires((serverCommandSource) -> {
-                return serverCommandSource.hasPermission(0);
-            })).then(Commands.literal("leave").executes((commandContext) -> {
+            // Available to every player, like the former permission level 0
+            dispatcher.register(Commands.literal("dungeon").then(Commands.literal("leave").executes((commandContext) -> {
                 return executeDungeonCommand(commandContext.getSource());
             })));
         });
@@ -26,7 +25,7 @@ public class CommandInit {
                     DungeonPortalEntity dungeonPortalEntity = DungeonHelper.getDungeonPortalEntity(source.getPlayer());
                     dungeonPortalEntity.getDungeonPlayerUuids().remove(source.getPlayer().getUUID());
                     if (dungeonPortalEntity.getDungeonPlayerCount() == 0) {
-                        dungeonPortalEntity.setCooldownTime(dungeonPortalEntity.getDungeon().getCooldown() + (int) source.getPlayer().serverLevel().getGameTime());
+                        dungeonPortalEntity.setCooldownTime(dungeonPortalEntity.getDungeon().getCooldown() + (int) source.getPlayer().level().getGameTime());
                     }
                     dungeonPortalEntity.setChanged();
                 }

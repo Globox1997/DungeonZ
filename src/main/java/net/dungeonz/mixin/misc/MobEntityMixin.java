@@ -13,13 +13,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 @Mixin(Mob.class)
 public abstract class MobEntityMixin extends LivingEntity implements BossEntityAccess {
@@ -36,7 +38,7 @@ public abstract class MobEntityMixin extends LivingEntity implements BossEntityA
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
+    private void writeCustomDataToNbtMixin(ValueOutput nbt, CallbackInfo info) {
         if (this.isDungeonBossEntity) {
             nbt.putBoolean("IsDungeonBossEntity", this.isDungeonBossEntity);
             nbt.putString("WorldRegistryKey", this.worldRegistryKey);
@@ -47,18 +49,18 @@ public abstract class MobEntityMixin extends LivingEntity implements BossEntityA
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
-        if (nbt.contains("IsDungeonBossEntity")) {
-            this.isDungeonBossEntity = nbt.getBoolean("IsDungeonBossEntity");
-            this.worldRegistryKey = nbt.getString("WorldRegistryKey");
-            this.portalPos = new BlockPos(nbt.getInt("PortalPosX"), nbt.getInt("PortalPosY"), nbt.getInt("PortalPosZ"));
+    private void readCustomDataFromNbtMixin(ValueInput nbt, CallbackInfo info) {
+        if (nbt.getBooleanOr("IsDungeonBossEntity", false)) {
+            this.isDungeonBossEntity = true;
+            this.worldRegistryKey = nbt.getStringOr("WorldRegistryKey", "");
+            this.portalPos = new BlockPos(nbt.getIntOr("PortalPosX", 0), nbt.getIntOr("PortalPosY", 0), nbt.getIntOr("PortalPosZ", 0));
         }
     }
 
     @Override
     public void die(DamageSource damageSource) {
         if (!this.level().isClientSide() && this.isDungeonBossEntity) {
-            ServerLevel nonDungeonWorld = level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(this.worldRegistryKey)));
+            ServerLevel nonDungeonWorld = level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(this.worldRegistryKey)));
 
             if (nonDungeonWorld != null && nonDungeonWorld.getBlockEntity(this.portalPos) != null && nonDungeonWorld.getBlockEntity(this.portalPos) instanceof DungeonPortalEntity) {
                 ((DungeonPortalEntity) nonDungeonWorld.getBlockEntity(this.portalPos)).finishDungeon((ServerLevel) this.level(), this.blockPosition());

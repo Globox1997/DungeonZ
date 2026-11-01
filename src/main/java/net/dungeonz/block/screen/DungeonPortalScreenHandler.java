@@ -12,7 +12,7 @@ import net.dungeonz.init.BlockInit;
 import net.dungeonz.network.packet.DungeonPortalPacket;
 import net.dungeonz.util.DungeonHelper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -40,7 +40,7 @@ public class DungeonPortalScreenHandler extends AbstractContainerMenu {
     private boolean allowElytra = false;
 
     @Nullable
-    private ResourceLocation backgroundId = null;
+    private Identifier backgroundId = null;
 
     public DungeonPortalScreenHandler(int syncId, Inventory playerInventory, DungeonPortalPacket packet) {
         this(syncId, playerInventory, new DungeonPortalEntity(packet.blockPos(), playerInventory.player.level().getBlockState(packet.blockPos())), ContainerLevelAccess.NULL);
@@ -100,7 +100,7 @@ public class DungeonPortalScreenHandler extends AbstractContainerMenu {
     }
 
     @Nullable
-    public ResourceLocation getBackgroundId() {
+    public Identifier getBackgroundId() {
         return this.backgroundId;
     }
 

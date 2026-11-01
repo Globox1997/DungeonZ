@@ -20,7 +20,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,7 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -52,7 +53,10 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.rpgdifficulty.api.MobStrengthener;
@@ -63,7 +67,7 @@ import java.util.Map.Entry;
 
 public class DungeonPlacementHandler {
 
-    public static DimensionTransition enter(ServerPlayer serverPlayerEntity, ServerLevel dungeonWorld, ServerLevel oldWorld, DungeonPortalEntity portalEntity, BlockPos portalPos, String difficulty,
+    public static TeleportTransition enter(ServerPlayer serverPlayerEntity, ServerLevel dungeonWorld, ServerLevel oldWorld, DungeonPortalEntity portalEntity, BlockPos portalPos, String difficulty,
                                        boolean positiveEffects) {
         BlockPos playerBlockPos = serverPlayerEntity.blockPosition().mutable();
 
@@ -78,7 +82,7 @@ public class DungeonPlacementHandler {
                     break;
                 }
                 if (i == 3) {
-                    Vec3 vec3d = serverPlayerEntity.findRespawnPositionAndUseSpawnBlock(true, DimensionTransition.DO_NOTHING).pos();
+                    Vec3 vec3d = serverPlayerEntity.findRespawnPositionAndUseSpawnBlock(true, TeleportTransition.DO_NOTHING).position();
                     playerBlockPos = BlockPos.containing(vec3d.x(), vec3d.y(), vec3d.z());
                 }
             }
@@ -90,15 +94,15 @@ public class DungeonPlacementHandler {
 
         portalEntity.joinDungeon(serverPlayerEntity.getUUID());
 
-        return new DimensionTransition(dungeonWorld, Vec3.atLowerCornerOf(new BlockPos(0, 0, 0).offset(portalPos.getX() * 16, 100, portalPos.getZ() * 16)).add(0.5, 0, 0.5), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING);
+        return new TeleportTransition(dungeonWorld, Vec3.atLowerCornerOf(new BlockPos(0, 0, 0).offset(portalPos.getX() * 16, 100, portalPos.getZ() * 16)).add(0.5, 0, 0.5), Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING);
     }
 
-    public static DimensionTransition leave(ServerPlayer serverPlayerEntity, ServerLevel serverWorld) {
+    public static TeleportTransition leave(ServerPlayer serverPlayerEntity, ServerLevel serverWorld) {
         if (serverWorld.getBlockEntity(((ServerPlayerAccess) serverPlayerEntity).getDungeonPortalBlockPos()) != null) {
             ((DungeonPortalEntity) serverWorld.getBlockEntity(((ServerPlayerAccess) serverPlayerEntity).getDungeonPortalBlockPos())).leaveDungeon(serverPlayerEntity.getUUID());
         }
-        return new DimensionTransition(serverWorld, Vec3.atLowerCornerOf(((ServerPlayerAccess) serverPlayerEntity).getDungeonSpawnBlockPos()).add(0.5, 0, 0.5), Vec3.ZERO, serverWorld.random.nextFloat() * 360F, 0,
-                DimensionTransition.DO_NOTHING);
+        return new TeleportTransition(serverWorld, Vec3.atLowerCornerOf(((ServerPlayerAccess) serverPlayerEntity).getDungeonSpawnBlockPos()).add(0.5, 0, 0.5), Vec3.ZERO, serverWorld.getRandom().nextFloat() * 360F, 0,
+                TeleportTransition.DO_NOTHING);
     }
 
     public static boolean generateDungeonStructure(ServerLevel world, BlockPos pos, DungeonPortalEntity portalEntity) {
@@ -106,9 +110,9 @@ public class DungeonPlacementHandler {
         if (dungeon == null) {
             return false;
         }
-        Registry<StructureTemplatePool> registry = world.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL);
+        Registry<StructureTemplatePool> registry = world.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
 
-        Optional<Holder.Reference<StructureTemplatePool>> registryEntry = registry.getHolder(ResourceKey.create(Registries.TEMPLATE_POOL, dungeon.getStructurePoolId()));
+        Optional<Holder.Reference<StructureTemplatePool>> registryEntry = registry.get(ResourceKey.create(Registries.TEMPLATE_POOL, dungeon.getStructurePoolId()));
         if (registryEntry.isEmpty()) {
             DungeonzMain.LOGGER.error("Dungeon {} has an unknown structure pool {}", dungeon.getDungeonTypeId(), dungeon.getStructurePoolId());
             return false;
@@ -125,16 +129,16 @@ public class DungeonPlacementHandler {
         return false;
     }
 
-    private static boolean generate(ServerLevel world, DungeonPortalEntity portalEntity, Dungeon dungeon, Holder<StructureTemplatePool> structurePool, ResourceLocation id, int size, BlockPos pos,
+    private static boolean generate(ServerLevel world, DungeonPortalEntity portalEntity, Dungeon dungeon, Holder<StructureTemplatePool> structurePool, Identifier id, int size, BlockPos pos,
                                     boolean keepJigsaws) {
         ChunkGenerator chunkGenerator = world.getChunkSource().getGenerator();
-        StructureTemplateManager structureTemplateManager = world.getStructureManager();
+        StructureTemplateManager structureTemplateManager = world.getStructureTemplateManager();
         StructureManager structureAccessor = world.structureManager();
         RandomSource random = world.getRandom();
-        Structure.GenerationContext context = new Structure.GenerationContext(world.registryAccess(), chunkGenerator, chunkGenerator.getBiomeSource(), world.getChunkSource().randomState(),
-                structureTemplateManager, world.getSeed(), new ChunkPos(pos), world, registryEntry -> true);
+        Structure.GenerationContext context = new Structure.GenerationContext(world.registryAccess(), chunkGenerator, chunkGenerator.getBiomeSource(), world.getChunkSource().randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED), world.getChunkSource().randomState(),
+                structureTemplateManager, world.getSeed(), ChunkPos.containing(pos), world, registryEntry -> true);
 
-        Optional<Structure.GenerationStub> optional = JigsawPlacement.addPieces(context, structurePool, Optional.of(id), size, pos, false, Optional.empty(), 512,
+        Optional<Structure.GenerationStub> optional = JigsawPlacement.addPieces(context, structurePool, Optional.of(id), size, pos, false, Optional.empty(), new JigsawStructure.MaxDistance(512),
                 PoolAliasLookup.EMPTY, JigsawStructure.DEFAULT_DIMENSION_PADDING, JigsawStructure.DEFAULT_LIQUID_SETTINGS);
         if (optional.isPresent()) {
             HashMap<Integer, ArrayList<BlockPos>> blockIdPosMap = new HashMap<Integer, ArrayList<BlockPos>>();
@@ -237,7 +241,7 @@ public class DungeonPlacementHandler {
             }
         }
         for (ChunkPos chunkPos : chunkPosList) {
-            dungeonWorld.getChunkSource().addRegionTicket(TicketType.PORTAL, chunkPos, 1, chunkPos.getWorldPosition());
+            dungeonWorld.getChunkSource().addTicketWithRadius(TicketType.PORTAL, chunkPos, 1);
         }
     }
 
@@ -295,10 +299,10 @@ public class DungeonPlacementHandler {
                         continue;
                     }
                     // hopefully initialize doesn't lead to problems
-                    mobEntity.finalizeSpawn(world, world.getCurrentDifficultyAt(entry.getValue().get(i)), MobSpawnType.STRUCTURE, null);
+                    mobEntity.finalizeSpawn(world, world.getCurrentDifficultyAt(entry.getValue().get(i)), EntitySpawnReason.STRUCTURE, null);
                     mobEntity.setPersistenceRequired();
                     strengthenMob(mobEntity, dungeon, difficulty, false);
-                    mobEntity.moveTo(entry.getValue().get(i), 360f * world.getRandom().nextFloat(), 0.0f);
+                    mobEntity.snapTo(entry.getValue().get(i), 360f * world.getRandom().nextFloat(), 0.0f);
                     world.addFreshEntity(mobEntity);
                 }
             }
@@ -315,11 +319,11 @@ public class DungeonPlacementHandler {
         }
         Mob bossEntity = createMob(world, dungeon.getBossEntityType(), dungeon.getBossNbtCompound());
         if (bossEntity != null) {
-            bossEntity.finalizeSpawn(world, world.getCurrentDifficultyAt(portalEntity.getBossBlockPos()), MobSpawnType.STRUCTURE, null);
+            bossEntity.finalizeSpawn(world, world.getCurrentDifficultyAt(portalEntity.getBossBlockPos()), EntitySpawnReason.STRUCTURE, null);
             bossEntity.setPersistenceRequired();
-            ((BossEntityAccess) bossEntity).setBoss(portalEntity.getBlockPos(), portalEntity.getLevel().dimension().location().toString());
+            ((BossEntityAccess) bossEntity).setBoss(portalEntity.getBlockPos(), portalEntity.getLevel().dimension().identifier().toString());
             strengthenMob(bossEntity, dungeon, difficulty, true);
-            bossEntity.moveTo(portalEntity.getBossBlockPos(), 360f * world.getRandom().nextFloat(), 0.0f);
+            bossEntity.snapTo(portalEntity.getBossBlockPos(), 360f * world.getRandom().nextFloat(), 0.0f);
             world.addFreshEntity(bossEntity);
         } else {
             DungeonzMain.LOGGER.error("Failed to spawn the boss of dungeon {}", dungeon.getDungeonTypeId());
@@ -410,7 +414,7 @@ public class DungeonPlacementHandler {
     private static Mob createMob(ServerLevel world, EntityType<?> type, @Nullable CompoundTag nbt) {
         Mob mobEntity;
         try {
-            Object entity = type.create(world);
+            Object entity = type.create(world, EntitySpawnReason.STRUCTURE);
             if (!(entity instanceof Mob)) {
                 throw new IllegalStateException("Trying to spawn a non-mob: " + BuiltInRegistries.ENTITY_TYPE.getKey(type));
             }
@@ -421,16 +425,26 @@ public class DungeonPlacementHandler {
             return null;
         }
         if (nbt != null) {
-            CompoundTag nbtCompound = mobEntity.saveWithoutId(new CompoundTag());
+            CompoundTag nbtCompound = saveMob(world, mobEntity);
             nbtCompound.merge(nbt);
-            mobEntity.load(nbtCompound);
+            loadMob(world, mobEntity, nbtCompound);
         }
-        if (mobEntity.getType().is(TagInit.IMMUNE_TO_ZOMBIFICATION)) {
-            CompoundTag nbtCompound = mobEntity.saveWithoutId(new CompoundTag());
+        if (mobEntity.getType().builtInRegistryHolder().is(TagInit.IMMUNE_TO_ZOMBIFICATION)) {
+            CompoundTag nbtCompound = saveMob(world, mobEntity);
             nbtCompound.putBoolean("IsImmuneToZombification", true);
-            mobEntity.load(nbtCompound);
+            loadMob(world, mobEntity, nbtCompound);
         }
         return mobEntity;
+    }
+
+    private static CompoundTag saveMob(ServerLevel world, Mob mobEntity) {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, world.registryAccess());
+        mobEntity.saveWithoutId(output);
+        return output.buildResult();
+    }
+
+    private static void loadMob(ServerLevel world, Mob mobEntity, CompoundTag nbtCompound) {
+        mobEntity.load(TagValueInput.create(ProblemReporter.DISCARDING, world.registryAccess(), nbtCompound));
     }
 
     public static void strengthenMob(Mob mobEntity, Dungeon dungeon, String difficulty, boolean isBossEntity) {

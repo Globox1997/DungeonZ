@@ -8,7 +8,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.GameNarrator;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -66,22 +66,22 @@ public class DungeonPortalOpScreen extends Screen {
     }
 
     @Override
-    public void resize(Minecraft client, int width, int height) {
+    public void resize(int width, int height) {
         String string = this.dungeonTypeTextFieldWidget.getValue();
         String string2 = this.dungeonDefaultDifficultyTextFieldWidget.getValue();
 
-        this.init(client, width, height);
+        this.init(width, height);
         this.dungeonTypeTextFieldWidget.setValue(string);
         this.dungeonDefaultDifficultyTextFieldWidget.setValue(string2);
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        context.drawString(this.font, DUNGEON_TYPE_TEXT, this.width / 2 - 153, 40, 0xA0A0A0);
-        this.dungeonTypeTextFieldWidget.render(context, mouseX, mouseY, delta);
-        context.drawString(this.font, DEFAULT_DIFFICULTY_TEXT, this.width / 2 - 153, 75, 0xA0A0A0);
-        this.dungeonDefaultDifficultyTextFieldWidget.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
+        context.text(this.font, DUNGEON_TYPE_TEXT, this.width / 2 - 153, 40, 0xFFA0A0A0);
+        this.dungeonTypeTextFieldWidget.extractRenderState(context, mouseX, mouseY, delta);
+        context.text(this.font, DEFAULT_DIFFICULTY_TEXT, this.width / 2 - 153, 75, 0xFFA0A0A0);
+        this.dungeonDefaultDifficultyTextFieldWidget.extractRenderState(context, mouseX, mouseY, delta);
     }
 
     private void updateDoneButtonState() {
@@ -89,7 +89,7 @@ public class DungeonPortalOpScreen extends Screen {
     }
 
     private void onDone() {
-        this.minecraft.setScreen(null);
+        this.minecraft.gui.setScreen(null);
         DungeonClientPacket.writeC2SSetDungeonTypePacket(minecraft, this.dungeonTypeTextFieldWidget.getValue(), this.dungeonDefaultDifficultyTextFieldWidget.getValue(), dungeonPortalPos);
     }
 

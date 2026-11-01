@@ -10,12 +10,15 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.SpawnData;
 import net.minecraft.world.level.Spawner;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 public class DungeonSpawnerEntity extends BlockEntity implements Spawner {
@@ -41,14 +44,14 @@ public class DungeonSpawnerEntity extends BlockEntity implements Spawner {
     }
 
     @Override
-    public void loadAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
-        super.loadAdditional(nbt, registryLookup);
+    protected void loadAdditional(ValueInput nbt) {
+        super.loadAdditional(nbt);
         this.logic.readNbt(this.level, this.worldPosition, nbt);
     }
 
     @Override
-    protected void saveAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
-        super.saveAdditional(nbt, registryLookup);
+    protected void saveAdditional(ValueOutput nbt) {
+        super.saveAdditional(nbt);
         this.logic.writeNbt(nbt);
     }
 
@@ -67,7 +70,7 @@ public class DungeonSpawnerEntity extends BlockEntity implements Spawner {
 
     @Override
     public CompoundTag getUpdateTag(Provider registryLookup) {
-        CompoundTag nbtCompound = this.saveWithoutMetadata(registryLookup);
+        CompoundTag nbtCompound = this.saveCustomOnly(registryLookup);
         nbtCompound.remove("SpawnPotentials");
         return nbtCompound;
     }
@@ -80,11 +83,6 @@ public class DungeonSpawnerEntity extends BlockEntity implements Spawner {
         return super.triggerEvent(type, data);
     }
 
-    @Override
-    public boolean onlyOpCanSetNbt() {
-        return true;
-    }
-
     public DungeonSpawnerLogic getLogic() {
         return this.logic;
     }
@@ -92,6 +90,12 @@ public class DungeonSpawnerEntity extends BlockEntity implements Spawner {
     @Override
     public void setEntityId(EntityType<?> entityType, RandomSource random) {
         this.logic.setEntityId(entityType);
+        this.setChanged();
+    }
+
+    @Override
+    public void setEntityData(TypedEntityData<EntityType<?>> entityData, RandomSource random) {
+        this.setEntityId(entityData.type(), random);
     }
 
 }

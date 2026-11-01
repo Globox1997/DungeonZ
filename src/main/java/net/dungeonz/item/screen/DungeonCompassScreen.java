@@ -3,7 +3,6 @@ package net.dungeonz.item.screen;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -13,19 +12,21 @@ import net.dungeonz.util.InventoryHelper;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.GameNarrator;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 
 @Environment(EnvType.CLIENT)
 public class DungeonCompassScreen extends Screen {
 
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("dungeonz:textures/gui/dungeon_compass.png");
+    private static final Identifier TEXTURE = Identifier.parse("dungeonz:textures/gui/dungeon_compass.png");
     private final Component title = Component.translatable("compass.compass_screen.title");
 
     private Button doneButton;
@@ -75,19 +76,19 @@ public class DungeonCompassScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.renderBackground(context, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractBackground(context, mouseX, mouseY, delta);
 
         int i = (this.width - this.backgroundWidth) / 2;
         int j = (this.height - this.backgroundHeight) / 2;
-        context.blit(TEXTURE, i, j, 0, 0, this.backgroundWidth, this.backgroundHeight, 256, 256);
+        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, i, j, 0.0F, 0.0F, this.backgroundWidth, this.backgroundHeight, 256, 256);
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
-        context.drawString(this.font, this.title, this.x + this.backgroundWidth / 2 - this.font.width(this.title) / 2, this.y + 6, 0x404040, false);
+        context.text(this.font, this.title, this.x + this.backgroundWidth / 2 - this.font.width(this.title) / 2, this.y + 6, 0xFF404040, false);
 
         if (!this.dungeonIds.isEmpty()) {
             int i = (this.width - this.backgroundWidth) / 2;
@@ -103,7 +104,7 @@ public class DungeonCompassScreen extends Screen {
                 }
 
                 int n = k + 7;
-                context.drawString(this.font, getDungeonName(dungeon, 78, 9), l, n, 0xE5E5E5, false);
+                context.text(this.font, getDungeonName(dungeon, 78, 9), l, n, 0xFFE5E5E5, false);
                 k += 20;
                 ++m;
             }
@@ -114,15 +115,14 @@ public class DungeonCompassScreen extends Screen {
                 }
                 widgetButtonPage.visible = widgetButtonPage.index < this.dungeonIds.size();
             }
-            RenderSystem.enableDepthTest();
         }
         if (this.doneButton.isHovered() && !this.doneButton.active && !StringUtils.isEmpty(this.dungeonType) && minecraft.player != null
                 && !InventoryHelper.hasRequiredItemStacks(minecraft.player.getInventory(), ItemInit.REQUIRED_DUNGEON_COMPASS_CALIBRATION_ITEMS)) {
-            context.renderTooltip(this.font, Component.translatable("compass.compass_screen.required"), mouseX, mouseY);
+            context.setTooltipForNextFrame(Component.translatable("compass.compass_screen.required"), mouseX, mouseY);
         }
     }
 
-    private void renderScrollbar(GuiGraphics context, int x, int y, List<String> dungeonIds) {
+    private void renderScrollbar(GuiGraphicsExtractor context, int x, int y, List<String> dungeonIds) {
         int i = dungeonIds.size() + 1 - 7;
         if (i > 1) {
             int j = 139 - (27 + (i - 1) * 139 / i);
@@ -131,9 +131,9 @@ public class DungeonCompassScreen extends Screen {
             if (this.indexStartOffset == i - 1) {
                 m = 113;
             }
-            context.blit(TEXTURE, x + 94, y + 18 + m, 105.0f, 0.0f, 6, 27, 256, 256);
+            context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + 94, y + 18 + m, 105.0f, 0.0f, 6, 27, 256, 256);
         } else {
-            context.blit(TEXTURE, x + 94, y + 18, 111.0f, 0.0f, 6, 27, 256, 256);
+            context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + 94, y + 18, 111.0f, 0.0f, 6, 27, 256, 256);
         }
     }
 
@@ -164,7 +164,8 @@ public class DungeonCompassScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        double mouseY = event.y();
         int i = this.dungeonIds.size();
         if (this.scrolling) {
             int j = this.y + 18;
@@ -175,18 +176,20 @@ public class DungeonCompassScreen extends Screen {
             this.indexStartOffset = Mth.clamp((int) f, 0, l);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(event, deltaX, deltaY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         this.scrolling = false;
         int i = (this.width - this.backgroundWidth) / 2;
         int j = (this.height - this.backgroundHeight) / 2;
         if (this.canScroll(this.dungeonIds.size()) && mouseX > (double) (i + 94) && mouseX < (double) (i + 94 + 6) && mouseY > (double) (j + 18) && mouseY <= (double) (j + 18 + 139 + 1)) {
             this.scrolling = true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private void updateDoneButtonState() {
@@ -195,12 +198,12 @@ public class DungeonCompassScreen extends Screen {
     }
 
     private void onDone() {
-        this.minecraft.setScreen(null);
+        this.minecraft.gui.setScreen(null);
         this.minecraft.player.playSound(SoundEvents.LODESTONE_COMPASS_LOCK, 1.0f, 1.0f);
         DungeonClientPacket.writeC2SSetDungeonCompassPacket(this.minecraft, this.dungeonType);
     }
 
-    private class WidgetButtonPage extends Button {
+    private class WidgetButtonPage extends Button.Plain {
         final int index;
 
         public WidgetButtonPage(int x, int y, int index, Button.OnPress onPress) {
@@ -213,11 +216,11 @@ public class DungeonCompassScreen extends Screen {
             return this.index;
         }
 
-        public void renderTooltip(GuiGraphics context, int mouseX, int mouseY) {
+        public void renderTooltip(GuiGraphicsExtractor context, int mouseX, int mouseY) {
             if (this.isHovered) {
                 Component text = Component.translatable("dungeon." + DungeonCompassScreen.this.dungeonIds.get(this.index + DungeonCompassScreen.this.indexStartOffset));
                 if (minecraft.font.width(text) > 78) {
-                    context.renderTooltip(font, text, mouseX, mouseY);
+                    context.setTooltipForNextFrame(text, mouseX, mouseY);
                 }
             }
         }

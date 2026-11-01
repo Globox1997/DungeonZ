@@ -2,7 +2,6 @@ package net.dungeonz.block;
 
 import org.jetbrains.annotations.Nullable;
 
-import com.mojang.serialization.MapCodec;
 
 import net.dungeonz.block.entity.DungeonGateEntity;
 import net.dungeonz.init.BlockInit;
@@ -15,7 +14,7 @@ import net.minecraft.util.ParticleUtils;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -40,7 +39,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class DungeonGateBlock extends BaseEntityBlock {
 
     public static BooleanProperty ENABLED = BlockStateProperties.ENABLED;
-    public static final MapCodec<DungeonGateBlock> CODEC = DungeonGateBlock.simpleCodec(DungeonGateBlock::new);
 
     public DungeonGateBlock(Properties settings) {
         super(settings);
@@ -59,7 +57,7 @@ public class DungeonGateBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (player.level().getBlockEntity(pos) != null && player.level().getBlockEntity(pos) instanceof DungeonGateEntity) {
             DungeonGateEntity dungeonGateEntity = (DungeonGateEntity) player.level().getBlockEntity(pos);
             if (player.canUseGameMasterBlocks()) {
@@ -71,7 +69,7 @@ public class DungeonGateBlock extends BaseEntityBlock {
                         DungeonServerPacket.writeS2COpenOpScreenPacket((ServerPlayer) player, null, dungeonGateEntity);
                     }
                 }
-                return ItemInteractionResult.sidedSuccess(world.isClientSide());
+                return InteractionResult.SUCCESS;
             } else if (dungeonGateEntity.getUnlockItem() != null && player.getItemInHand(hand).is(dungeonGateEntity.getUnlockItem())) {
                 if (!world.isClientSide()) {
                     if (!player.isCreative()) {
@@ -79,7 +77,7 @@ public class DungeonGateBlock extends BaseEntityBlock {
                     }
                     dungeonGateEntity.unlockGate(pos);
                 }
-                return ItemInteractionResult.sidedSuccess(world.isClientSide());
+                return InteractionResult.SUCCESS;
             }
 
         }
@@ -87,7 +85,7 @@ public class DungeonGateBlock extends BaseEntityBlock {
     }
 
     @Override
-    public RenderShape getRenderShape(BlockState state) {
+    protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
     }
 
@@ -105,11 +103,11 @@ public class DungeonGateBlock extends BaseEntityBlock {
     }
 
     @Override
-    public boolean propagatesSkylightDown(BlockState state, BlockGetter world, BlockPos pos) {
+    protected boolean propagatesSkylightDown(BlockState state) {
         if (!state.getValue(ENABLED)) {
             return true;
         }
-        return super.propagatesSkylightDown(state, world, pos);
+        return super.propagatesSkylightDown(state);
     }
 
     @Override
@@ -136,9 +134,5 @@ public class DungeonGateBlock extends BaseEntityBlock {
         return super.getCollisionShape(state, world, pos, context);
     }
 
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
 
 }
