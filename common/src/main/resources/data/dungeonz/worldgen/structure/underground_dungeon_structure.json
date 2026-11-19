@@ -1,0 +1,19 @@
+{
+    "type": "dungeonz:dimension_structures",
+    "start_pool": "dungeonz:overworld_underground_dungeon",
+    "size": 1,
+    "max_distance_from_center": 80,
+    "biomes": "#dungeonz:has_structure/dark_dungeon",
+    "step": "underground_structures",
+    "start_height": {
+        "type": "minecraft:uniform",
+        "min_inclusive": {
+            "absolute": -40
+        },
+        "max_inclusive": {
+            "absolute": 10
+        }
+    },
+    "spawn_overrides": {},
+    "dungeon_type": "underground_dungeon"
+}

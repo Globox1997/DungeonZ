@@ -21,3 +21,6 @@ plugins {
 }
 
 rootProject.name = 'DungeonZ'
+include('common')
+include('fabric')
+include('neoforge')

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "dungeonz",
+  "version": "${version}",
+  "name": "DungeonZ",
+  "description": "This mod adds the basement for creating and exploring dungeons",
+  "authors": [
+    "Globox_Z",
+    "Zura"
+  ],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/dungeonz",
+    "sources": "https://github.com/Globox1997/Dungeonz",
+    "issues": "https://github.com/Globox1997/Dungeonz/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/dungeonz/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "net.dungeonz.fabric.DungeonzFabric"
+    ],
+    "client": [
+      "net.dungeonz.fabric.client.DungeonzFabricClient"
+    ],
+    "modmenu": [
+      "net.dungeonz.fabric.client.ModMenuIntegration"
+    ],
+    "emi": [
+      "net.dungeonz.fabric.compat.DungeonEmiPlugin"
+    ],
+    "rei_client": [
+      "net.dungeonz.fabric.compat.DungeonReiPlugin"
+    ]
+  },
+  "mixins": [
+    "dungeonz.mixins.json"
+  ],
+  "depends": {
+    "java": ">=25",
+    "minecraft": ">=${minecraft_version}",
+    "fabric-api": ">=${fabric_version}",
+    "fabricloader": ">=${loader_version}",
+    "cloth-config2": ">=${cloth_config_version}"
+  }
+}

@@ -1,0 +1,18 @@
+{
+    "structures": [
+        {
+            "structure": "dungeonz:underground_dungeon_structure",
+            "weight": 1
+        }
+    ],
+    "placement": {
+        "type": "minecraft:random_spread",
+        "salt": 1224466562,
+        "spacing": 312,
+        "separation": 256,
+        "exclusion_zone": {
+            "chunk_count": 10,
+            "other_set": "dungeonz:dark_dungeon_structure"
+        }
+    }
+}
