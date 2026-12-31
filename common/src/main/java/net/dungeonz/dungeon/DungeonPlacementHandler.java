@@ -38,6 +38,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -197,7 +198,7 @@ public class DungeonPlacementHandler {
                                     }
                                 } else if (state.getBlock() instanceof Fallable) {
                                     movingBlockMap.put(checkPos, blockId);
-                                } else if (state.hasProperty(BlockStateProperties.POWERED) && !state.is(Blocks.OBSERVER)) {
+                                } else if (state.hasProperty(BlockStateProperties.POWERED) && !state.is(Blocks.OBSERVER) && !(state.getBlock() instanceof DoorBlock)) {
                                     poweredBlockMap.put(checkPos, new DungeonPortalEntity.Powered(blockId, state.getValue(BlockStateProperties.POWERED), PropertyUtil.getHorizontalFacing(state), PropertyUtil.getBlockFacing(state)));
                                 }
                             }
@@ -372,18 +373,45 @@ public class DungeonPlacementHandler {
         }
         // Refresh powered blocks
         for (Entry<BlockPos, DungeonPortalEntity.Powered> entry : portalEntity.getPoweredBlockMap().entrySet()) {
-            BlockState blockState = BuiltInRegistries.BLOCK.byId(entry.getValue().getBlockId()).defaultBlockState().setValue(BlockStateProperties.POWERED, entry.getValue().getPowered());
-            boolean hasFacing = blockState.hasProperty(BlockStateProperties.HORIZONTAL_FACING);
-            if (hasFacing) {
+            BlockPos poweredPos = entry.getKey();
+            Block expectedBlock = BuiltInRegistries.BLOCK.byId(entry.getValue().getBlockId());
+            if (expectedBlock instanceof DoorBlock) {
+                continue;
+            }
+            BlockState currentState = world.getBlockState(poweredPos);
+            boolean sameBlock = currentState.is(expectedBlock);
+            BlockState blockState = sameBlock ? currentState : expectedBlock.defaultBlockState();
+            if (!blockState.hasProperty(BlockStateProperties.POWERED)) {
+                continue;
+            }
+            blockState = blockState.setValue(BlockStateProperties.POWERED, entry.getValue().getPowered());
+            if (blockState.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
                 blockState = blockState.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.from2DDataValue(entry.getValue().getFacing()));
             }
-            if (blockState.hasProperty(BlockStateProperties.ATTACH_FACE)) {
+            if (blockState.hasProperty(BlockStateProperties.ATTACH_FACE) && (!sameBlock || entry.getValue().getBlockFacing() != 0)) {
                 blockState = blockState.setValue(BlockStateProperties.ATTACH_FACE, PropertyUtil.getBlockFacing(entry.getValue().getBlockFacing()));
             }
-            world.setBlock(entry.getKey(), blockState, 3);
-            world.updateNeighborsAt(entry.getKey(), world.getBlockState(entry.getKey()).getBlock());
-            if (hasFacing) {
-                world.updateNeighborsAt(entry.getKey().relative(world.getBlockState(entry.getKey()).getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite()), world.getBlockState(entry.getKey()).getBlock());
+            if (!sameBlock && !blockState.canSurvive(world, poweredPos)) {
+                continue;
+            }
+            world.setBlock(poweredPos, blockState, 3);
+            BlockState placedState = world.getBlockState(poweredPos);
+            world.updateNeighborsAt(poweredPos, placedState.getBlock());
+            placedState = world.getBlockState(poweredPos);
+            Direction updateDirection = null;
+            if (placedState.hasProperty(BlockStateProperties.ATTACH_FACE)) {
+                updateDirection = switch (placedState.getValue(BlockStateProperties.ATTACH_FACE)) {
+                    case FLOOR -> Direction.DOWN;
+                    case CEILING -> Direction.UP;
+                    case WALL -> placedState.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                            ? placedState.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite()
+                            : null;
+                };
+            } else if (placedState.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+                updateDirection = placedState.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
+            }
+            if (updateDirection != null) {
+                world.updateNeighborsAt(poweredPos.relative(updateDirection), placedState.getBlock());
             }
         }
         // Refresh moving blocks
