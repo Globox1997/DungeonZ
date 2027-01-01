@@ -198,8 +198,8 @@ public class DungeonPlacementHandler {
                                     }
                                 } else if (state.getBlock() instanceof Fallable) {
                                     movingBlockMap.put(checkPos, blockId);
-                                } else if (state.hasProperty(BlockStateProperties.POWERED) && !state.is(Blocks.OBSERVER) && !(state.getBlock() instanceof DoorBlock)) {
-                                    poweredBlockMap.put(checkPos, new DungeonPortalEntity.Powered(blockId, state.getValue(BlockStateProperties.POWERED), PropertyUtil.getHorizontalFacing(state), PropertyUtil.getBlockFacing(state)));
+                                } else if (state.hasProperty(BlockStateProperties.POWERED) && !state.is(Blocks.OBSERVER)) {
+                                    poweredBlockMap.put(checkPos, new DungeonPortalEntity.Powered(blockId, state.getValue(BlockStateProperties.POWERED), PropertyUtil.getHorizontalFacing(state), PropertyUtil.getBlockFacing(state), PropertyUtil.getOpen(state)));
                                 }
                             }
                         }
@@ -412,6 +412,15 @@ public class DungeonPlacementHandler {
             }
             if (updateDirection != null) {
                 world.updateNeighborsAt(poweredPos.relative(updateDirection), placedState.getBlock());
+            }
+        }
+        for (Entry<BlockPos, DungeonPortalEntity.Powered> entry : portalEntity.getPoweredBlockMap().entrySet()) {
+            if (entry.getValue().getOpen() == -1) {
+                continue;
+            }
+            BlockState currentState = world.getBlockState(entry.getKey());
+            if (currentState.hasProperty(BlockStateProperties.OPEN) && currentState.hasProperty(BlockStateProperties.POWERED)) {
+                world.setBlock(entry.getKey(), currentState.setValue(BlockStateProperties.OPEN, entry.getValue().getOpen() == 1).setValue(BlockStateProperties.POWERED, entry.getValue().getPowered()), Block.UPDATE_CLIENTS);
             }
         }
         // Refresh moving blocks

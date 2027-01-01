@@ -158,7 +158,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Menu
             for (int i = 0; i < nbt.getIntOr("PoweredPosSize", 0); i++) {
                 int[] poweredPos = nbt.getIntArray("PoweredPos" + i).orElse(new int[0]);
                 boolean isPowered = poweredPos[4] == 1;
-                this.poweredBlockMap.put(new BlockPos(poweredPos[0], poweredPos[1], poweredPos[2]), new Powered(poweredPos[3], isPowered, poweredPos[5], poweredPos[6]));
+                this.poweredBlockMap.put(new BlockPos(poweredPos[0], poweredPos[1], poweredPos[2]), new Powered(poweredPos[3], isPowered, poweredPos[5], poweredPos[6], poweredPos.length > 7 ? poweredPos[7] : -1));
             }
         }
 
@@ -270,7 +270,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Menu
             while (iterator.hasNext()) {
                 Entry<BlockPos, Powered> entry = iterator.next();
                 int isPowered = entry.getValue().getPowered() ? 1 : 0;
-                nbt.putIntArray("PoweredPos" + count, new int[] { entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue().getBlockId(), isPowered, entry.getValue().getFacing(), entry.getValue().getBlockFacing() });
+                nbt.putIntArray("PoweredPos" + count, new int[] { entry.getKey().getX(), entry.getKey().getY(), entry.getKey().getZ(), entry.getValue().getBlockId(), isPowered, entry.getValue().getFacing(), entry.getValue().getBlockFacing(), entry.getValue().getOpen() });
                 count++;
             }
         }
@@ -680,12 +680,14 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Menu
         private final boolean powered;
         private final int facing;
         private final int blockFacing;
+        private final int open;
 
-        public Powered(int blockId, boolean powered, int facing, int blockFacing) {
+        public Powered(int blockId, boolean powered, int facing, int blockFacing, int open) {
             this.blockId = blockId;
             this.powered = powered;
             this.facing = facing;
             this.blockFacing = blockFacing;
+            this.open = open;
         }
 
         public int getBlockId() {
@@ -705,6 +707,10 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Menu
         // 0 = none, 1 = ("floor"), 2 = WALL("wall"), 3 = CEILING("ceiling");
         public int getBlockFacing() {
             return blockFacing;
+        }
+
+        public int getOpen() {
+            return open;
         }
     }
 

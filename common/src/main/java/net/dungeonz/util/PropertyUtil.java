@@ -25,6 +25,13 @@ public class PropertyUtil {
         return 0;
     }
 
+    public static int getOpen(BlockState blockState) {
+        if (blockState.hasProperty(BlockStateProperties.OPEN)) {
+            return blockState.getValue(BlockStateProperties.OPEN) ? 1 : 0;
+        }
+        return -1;
+    }
+
     public static AttachFace getBlockFacing(int blockFacing) {
         return switch (blockFacing) {
             case 1 -> AttachFace.FLOOR;
