@@ -408,7 +408,7 @@ public class DungeonPortalEntity extends TheEndPortalBlockEntity implements Menu
     }
 
     public void finishDungeon(ServerLevel world, BlockPos pos) {
-        List<Player> players = world.getNearbyPlayers(TargetingConditions.forCombat().range(64.0), null, new AABB(pos).inflate(64.0, 64.0, 64.0));
+        List<Player> players = world.getNearbyPlayers(TargetingConditions.forNonCombat().range(64.0), null, new AABB(pos).inflate(64.0, 64.0, 64.0));
         for (Player player : players) {
             CriteriaInit.DUNGEON_COMPLETION.trigger((ServerPlayer) player, this.getDungeonType(), this.getDifficulty());
         }
