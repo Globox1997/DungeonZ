@@ -8,13 +8,11 @@
                 {
                     "type": "minecraft:item",
                     "name": "minecraft:wither_skeleton_skull",
-                    "functions": [
-                        {
-                            "add": false,
-                            "count": 2.0,
-                            "function": "minecraft:set_count"
-                        }
-                    ]
+                    "modifier": {
+                        "add": false,
+                        "count": 2.0,
+                        "type": "minecraft:set_count"
+                    }
                 }
             ]
         },
@@ -28,11 +26,11 @@
             "entries": [
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -41,10 +39,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -57,11 +55,11 @@
                 },
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -70,10 +68,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -86,11 +84,11 @@
                 },
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -99,10 +97,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -115,11 +113,11 @@
                 },
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -128,10 +126,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -144,11 +142,11 @@
                 },
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -157,10 +155,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -173,11 +171,11 @@
                 },
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -186,10 +184,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -202,11 +200,11 @@
                 },
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -215,10 +213,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -231,11 +229,11 @@
                 },
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -244,10 +242,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -260,11 +258,11 @@
                 },
                 {
                     "type": "minecraft:item",
-                    "functions": [
+                    "modifier": [
                         {
                             "add": false,
                             "count": 1.0,
-                            "function": "minecraft:set_count"
+                            "type": "minecraft:set_count"
                         },
                         {
                             "add": false,
@@ -273,10 +271,10 @@
                                 "max": 1.0,
                                 "min": 0.6
                             },
-                            "function": "minecraft:set_damage"
+                            "type": "minecraft:set_damage"
                         },
                         {
-                            "function": "minecraft:enchant_with_levels",
+                            "type": "minecraft:enchant_with_levels",
                             "levels": {
                                 "type": "minecraft:uniform",
                                 "max": 50.0,
@@ -299,12 +297,10 @@
             "entries": [
                 {
                     "type": "minecraft:item",
-                    "functions": [
-                        {
-                            "function": "minecraft:enchant_with_levels",
-                            "levels": 30.0
-                        }
-                    ],
+                    "modifier": {
+                        "type": "minecraft:enchant_with_levels",
+                        "levels": 30.0
+                    },
                     "name": "minecraft:book"
                 }
             ]
@@ -331,81 +327,71 @@
                     "type": "minecraft:item",
                     "name": "minecraft:slime_ball",
                     "weight": 6,
-                    "functions": [
-                        {
-                            "add": false,
-                            "count": {
-                                "type": "minecraft:uniform",
-                                "max": 16.0,
-                                "min": 4.0
-                            },
-                            "function": "minecraft:set_count"
-                        }
-                    ]
+                    "modifier": {
+                        "add": false,
+                        "count": {
+                            "type": "minecraft:uniform",
+                            "max": 16.0,
+                            "min": 4.0
+                        },
+                        "type": "minecraft:set_count"
+                    }
                 },
                 {
                     "type": "minecraft:item",
                     "name": "minecraft:diamond",
                     "weight": 10,
-                    "functions": [
-                        {
-                            "add": false,
-                            "count": {
-                                "type": "minecraft:uniform",
-                                "max": 4.0,
-                                "min": 2.0
-                            },
-                            "function": "minecraft:set_count"
-                        }
-                    ]
+                    "modifier": {
+                        "add": false,
+                        "count": {
+                            "type": "minecraft:uniform",
+                            "max": 4.0,
+                            "min": 2.0
+                        },
+                        "type": "minecraft:set_count"
+                    }
                 },
                 {
                     "type": "minecraft:item",
                     "name": "minecraft:gunpowder",
                     "weight": 12,
-                    "functions": [
-                        {
-                            "add": false,
-                            "count": {
-                                "type": "minecraft:uniform",
-                                "max": 8.0,
-                                "min": 2.0
-                            },
-                            "function": "minecraft:set_count"
-                        }
-                    ]
+                    "modifier": {
+                        "add": false,
+                        "count": {
+                            "type": "minecraft:uniform",
+                            "max": 8.0,
+                            "min": 2.0
+                        },
+                        "type": "minecraft:set_count"
+                    }
                 },
                 {
                     "type": "minecraft:item",
                     "name": "minecraft:obsidian",
                     "weight": 15,
-                    "functions": [
-                        {
-                            "add": false,
-                            "count": {
-                                "type": "minecraft:uniform",
-                                "max": 4.0,
-                                "min": 2.0
-                            },
-                            "function": "minecraft:set_count"
-                        }
-                    ]
+                    "modifier": {
+                        "add": false,
+                        "count": {
+                            "type": "minecraft:uniform",
+                            "max": 4.0,
+                            "min": 2.0
+                        },
+                        "type": "minecraft:set_count"
+                    }
                 },
                 {
                     "type": "minecraft:item",
                     "name": "minecraft:crying_obsidian",
                     "weight": 15,
-                    "functions": [
-                        {
-                            "add": false,
-                            "count": {
-                                "type": "minecraft:uniform",
-                                "max": 2.0,
-                                "min": 1.0
-                            },
-                            "function": "minecraft:set_count"
-                        }
-                    ]
+                    "modifier": {
+                        "add": false,
+                        "count": {
+                            "type": "minecraft:uniform",
+                            "max": 2.0,
+                            "min": 1.0
+                        },
+                        "type": "minecraft:set_count"
+                    }
                 }
             ]
         }
