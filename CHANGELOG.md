@@ -1,6 +1,6 @@
 ### Added:
--Neoforge support
+-
 ### Fixed:
-- 
+- refresh dungeon crash by  rianfalltwilight-lab
 ### Changed:
-- Updated to 26.3
+- 
